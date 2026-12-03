@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#090a09" />
+    <meta name="robots" content="noindex" />
+    <title>Violetto by Degrees</title>
+    <link rel="stylesheet" href="./score.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="https://sadas.at/" aria-label="Daniel’s notebook">𝙳☈</a
+        ><span>A study in model weights</span><a href="#method">Field notes ↓</a>
+      </header>
+      <div class="spread">
+        <section class="invitation" aria-labelledby="title">
+          <p class="eyebrow">An experiment with Limite 1B</p>
+          <h1 id="title">Violetto<br /><em>by Degrees</em></h1>
+          <p class="intro">How much of a model does it take to answer one question?</p>
+          <p class="lead">
+            Choose a question. Bring just its slice of Violetto here, and let it answer on your
+            device.
+          </p>
+        </section>
+        <figure>
+          <div class="plate">
+            <span>Fig. 01</span><span id="plate-title">Study of the first token</span>
+          </div>
+          <canvas
+            id="score"
+            role="img"
+            aria-label="Forty-eight layers of measured feed-forward activity in the prime question’s reference run."
+          ></canvas>
+          <figcaption id="caption">
+            Reference study for the prime question. One ridge per layer. Taller marks mean more
+            feed-forward activity in that group.
+          </figcaption>
+          <div id="scrub" hidden>
+            <button id="play">Play the score</button>
+            <input
+              type="range"
+              aria-label="Reference output token"
+              id="frame"
+              value="0"
+              min="0"
+              max="0"
+            />
+            <output for="frame" id="frame-label"></output>
+          </div>
+        </figure>
+        <section class="desk" aria-labelledby="pick-title">
+          <div class="plate">
+            <span id="degree">Degree I</span><span id="cost">Checking the score…</span>
+          </div>
+          <h2 id="pick-title">Where shall we begin?</h2>
+          <div id="choices"></div>
+          <details id="more" hidden>
+            <summary>Other questions on the first slice</summary>
+            <div id="shelf"></div>
+          </details>
+          <form id="free" hidden>
+            <label for="prompt">Ask the complete model</label
+            ><textarea id="prompt" rows="2" required maxlength="1500"></textarea
+            ><button>Ask Violetto ↗</button>
+          </form>
+          <p id="budget">
+            Wi-Fi recommended. The runtime is extra. Your browser needs room for a 670 MB model
+            image and working memory.
+          </p>
+          <noscript>Enable JavaScript to run Violetto on this device.</noscript>
+        </section>
+        <section class="ledger" aria-label="This device">
+          <div class="plate"><span>On this device</span><span id="percent">0%</span></div>
+          <progress
+            id="meter"
+            value="0"
+            max="1"
+            aria-label="Fraction of weight bank saved"
+          ></progress>
+          <p id="stored">No weights requested.</p>
+          <p id="status" role="status">Opening this page does not download Violetto.</p>
+          <button id="pause" hidden>Pause download</button>
+          <div id="chat" aria-label="Questions asked this visit"></div>
+        </section>
+      </div>
+      <details id="method">
+        <summary>Field notes: how to read this drawing</summary>
+        <p>
+          The download score marks feed-forward groups as their actual weight files arrive. Grey
+          means saved earlier; chalk means added on this visit’s current request. Attention and
+          lookup tables count towards the meter but have no ridge.
+        </p>
+        <p>
+          The other score was measured beforehand, on the same slice and token sequence in native
+          llama.cpp. Each of 48 ridges has 26 groups. Height is the square root of that group’s
+          share of squared post-SwiGLU activation within its layer. A flat ridge has no measured
+          energy. Lines connect samples within a layer; they are not connections between neurons.
+        </p>
+        <p>
+          The opening plate is a labeled reference. After a question, its score unlocks only if the
+          browser’s prompt, generated tokens, text and stop match the reference. You can read one
+          token at a time. There is no recorded score for free input. The drawing does not establish
+          which weights were necessary.
+        </p>
+        <p>
+          Each offered question runs independently with its tested set of original weights. Missing
+          byte ranges are zero. Returning to an earlier question reopens its exact slice from cache.
+          Short questions supply the opening of an empty answer box; the model writes what goes
+          inside.
+        </p>
+        <p>
+          Weights stay in this browser’s site storage until evicted or cleared. The host serves
+          files and can see which parts you request. No question or answer is sent to a solver.
+        </p>
+      </details>
+      <footer>
+        <span>Violetto by Degrees</span
+        ><a href="https://paradigma.inc/blog/limite-1b-violetto/">Model by Paradigma ↗</a
+        ><a href="./assets/MODEL-LICENSE">Model license</a>
+      </footer>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

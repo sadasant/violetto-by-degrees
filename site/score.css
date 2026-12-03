@@ -1,0 +1,391 @@
+@media (max-width: 690px) {
+  body:has(.choice:disabled) .ledger {
+    order: 2;
+  }
+}
+@font-face {
+  font-family: Notebook;
+  src: url(./assets/NothingYouCouldDo.woff2);
+}
+@font-face {
+  font-family: Kalam;
+  src: url(./assets/Kalam-Light.woff2);
+}
+:root {
+  color-scheme: dark;
+  --paper: #090a09;
+  --ink: #e9e7df;
+  --pencil: #a09f96;
+  --faint: #55584f;
+  --rule: #383b35;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    17px/1.5 Georgia,
+    serif;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 73% 28%, #191b17 0, transparent 41%);
+}
+main {
+  width: min(1140px, 100%);
+  margin: auto;
+  padding: 0 clamp(20px, 4vw, 60px);
+}
+header,
+footer,
+.plate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+}
+header,
+footer {
+  color: var(--pencil);
+  font:
+    16px Kalam,
+    cursive;
+  padding: 20px 0;
+}
+header {
+  border-bottom: 1px solid var(--rule);
+}
+header > a:first-child {
+  font: 25px Georgia;
+  color: var(--ink);
+  text-decoration: none;
+}
+header span {
+  margin-right: auto;
+}
+a,
+button,
+summary {
+  color: inherit;
+  text-underline-offset: 0.24em;
+}
+a:hover,
+summary:hover {
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: transparent;
+}
+button:disabled {
+  cursor: wait;
+  color: var(--pencil);
+}
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  gap: 34px clamp(28px, 5vw, 84px);
+  padding: 48px 0 35px;
+  align-items: start;
+}
+.plate,
+.eyebrow,
+.ledger #stored,
+.desk #budget,
+#status,
+.meta,
+#scrub {
+  font:
+    11px/1.6 ui-monospace,
+    monospace;
+  color: var(--pencil);
+}
+.plate,
+.eyebrow {
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.eyebrow {
+  margin: 0 0 20px;
+}
+.plate {
+  border-top: 1px solid var(--faint);
+  padding-top: 9px;
+}
+.plate span + span {
+  text-align: right;
+}
+h1,
+h2,
+.intro,
+figcaption,
+.response {
+  font-family: Notebook, cursive;
+  font-weight: 400;
+}
+h1 {
+  font-size: clamp(53px, 6vw, 82px);
+  letter-spacing: -0.065em;
+  line-height: 1.03;
+  margin: 0.15em 0 0.3em;
+}
+h1 em {
+  font-style: normal;
+  font-size: 0.78em;
+  margin-left: 0.43em;
+}
+.intro {
+  font:
+    24px/1.34 Kalam,
+    cursive;
+  max-width: 19em;
+  margin: 16px 0 8px;
+}
+.lead {
+  color: var(--pencil);
+  max-width: 27em;
+  font-size: 16px;
+  margin: 0;
+}
+figure {
+  margin: 0;
+  min-width: 0;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: clamp(215px, 22vw, 280px);
+}
+figcaption {
+  color: var(--pencil);
+  font:
+    16px/1.4 Kalam,
+    cursive;
+  max-width: 34em;
+}
+h2 {
+  font-size: 26px;
+  line-height: 1.3;
+  margin: 17px 0 9px;
+}
+.choice {
+  font:
+    20px/1.27 Kalam,
+    cursive;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 46px;
+  width: 100%;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  padding: 9px 4px;
+}
+.choice:hover,
+.choice:focus-visible {
+  background: #191b17;
+}
+.choice span {
+  font:
+    10px ui-monospace,
+    monospace;
+  color: var(--pencil);
+}
+.choice i {
+  margin-left: auto;
+  font:
+    16px Notebook,
+    cursive;
+}
+.desk summary,
+#pause,
+#free button {
+  font:
+    16px Kalam,
+    cursive;
+  min-height: 44px;
+  padding: 10px 2px;
+  color: var(--pencil);
+}
+#budget {
+  margin: 12px 0 0;
+}
+progress {
+  width: 100%;
+  height: 3px;
+  display: block;
+  appearance: none;
+  border: 0;
+  background: var(--rule);
+  margin: 24px 0 13px;
+}
+progress::-webkit-progress-bar {
+  background: var(--rule);
+}
+progress::-webkit-progress-value {
+  background: var(--ink);
+}
+progress::-moz-progress-bar {
+  background: var(--ink);
+}
+#stored,
+#status {
+  margin: 3px 0;
+}
+#chat article {
+  margin: 16px 0 0;
+  border-left: 1px solid var(--faint);
+  padding: 0 0 0 16px;
+}
+#chat p {
+  margin: 4px 0;
+}
+.asked {
+  font:
+    17px Kalam,
+    cursive;
+  color: var(--pencil);
+}
+.response {
+  font:
+    26px/1.4 Kalam,
+    cursive;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#chat details {
+  font:
+    13px/1.6 ui-monospace,
+    monospace;
+  color: var(--pencil);
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+#scrub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#frame {
+  accent-color: var(--ink);
+  flex: 1;
+  min-width: 60px;
+  min-height: 35px;
+}
+#free label,
+#free textarea {
+  display: block;
+  width: 100%;
+}
+textarea {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--faint);
+  font: inherit;
+  padding: 8px;
+}
+#method {
+  padding: 16px 0;
+  border-block: 1px solid var(--rule);
+  color: var(--pencil);
+}
+#method summary {
+  font:
+    18px Kalam,
+    cursive;
+}
+#method p {
+  max-width: 44em;
+}
+footer {
+  justify-content: start;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+footer span {
+  margin-right: auto;
+}
+@media (max-width: 690px) {
+  main {
+    padding-inline: 22px;
+  }
+  header {
+    padding: 13px 0;
+    font-size: 14px;
+  }
+  .spread {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    padding: 17px 0;
+  }
+  .spread > * {
+    width: 100%;
+  }
+  .eyebrow {
+    font-size: 10px;
+    margin-bottom: 9px;
+  }
+  h1 {
+    font-size: 44px;
+    margin: 0;
+  }
+  h1 br {
+    display: none;
+  }
+  h1 em {
+    margin-left: 0.2em;
+  }
+  .intro {
+    font-size: 20px;
+    margin: 9px 0 4px;
+  }
+  .lead {
+    display: none;
+  }
+  canvas {
+    height: 146px;
+  }
+  figcaption {
+    font-size: 14px;
+  }
+  .plate {
+    font-size: 10px;
+  }
+  .choice {
+    font-size: 19px;
+  }
+  h2 {
+    font-size: 24px;
+    margin: 10px 0 4px;
+  }
+  .ledger:has(#chat article) {
+    order: 2;
+  }
+  .desk {
+    order: 3;
+  }
+  .ledger {
+    order: 4;
+  }
+  #method summary {
+    font-size: 16px;
+  }
+}

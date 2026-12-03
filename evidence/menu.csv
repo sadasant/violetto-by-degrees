@@ -1,0 +1,21 @@
+id,topic,form,split,q,a,verified,correct_full,exact,full,partial
+m-0-1,comparison,Which number is smaller: {} or ,stem-completed,Which number is smaller: 5 or 7?,5,True,True,True,5}\).,5}\).
+t-015,operation,multiplication-expression,targeted,What is 2 × 1?,2,True,True,True,2}\).,2}\).
+x-048,parity,identify-odd,expanded,"Which is the only odd number among 6, 4, and 3?",3,True,True,True,3}\).,3}\).
+t-197,counting,fact-recall,targeted,How many letters are in the word OX?,2,True,True,True,2}\).,2}\).
+m-1-3,comparison,Which number is larger: {} or ,stem-completed,Which number is larger: 7 or 9?,9,True,True,True,9}\).,9}\).
+t-048,operation,empty-box,targeted,A box contains 4 buttons. No buttons are removed. How many are still in the box?,4,True,True,True,4}\).,4}\).
+x-033,counting,word,expanded,How many letters are in the word GO?,2,True,True,True,2}\).,2}\).
+t-067,operation,addition-expression,targeted,What is 6 + 0?,6,True,True,True,6}\).,6}\).
+t-131,comparison,larger-pair,targeted,Which number is larger: 10 or 13?,13,True,True,True,13}\).,13}\).
+t-144,operation,one-bag,targeted,One bag contains 12 apples. How many apples are there in one such bag?,12,True,True,True,12}\).,12}\).
+t-188,comparison,smaller-pair,targeted,Which number is smaller: 24 or 21?,21,True,True,True,21}\).,21}\).
+t-153,operation,subtraction-expression,targeted,What is 15 − 0?,15,True,True,True,15}\).,15}\).
+x-314,comparison,max,expanded,Which of 10 and 14 is greater?,14,True,True,True,14}\).,14}\).
+x-326,operation,times,expanded,How much is 10 times 1?,10,True,True,True,10}\).,10}\).
+x-105,comparison,min,expanded,What is the smaller of 4 and 5?,4,True,True,True,4}\).,4}\).
+t-060,operation,division-expression,targeted,What is 5 ÷ 1?,5,True,True,True,5}\).,5}\).
+x-179,comparison,max3,expanded,"Of 10, 6, and 12, which is largest?",12,True,True,True,12}\).,12}\).
+x-189,operation,divide,expanded,What is 6 divided by 1?,6,True,True,True,6}\).,6}\).
+x-082,parity,identify-odd,expanded,"Which is the only odd number among 6, 8, and 5?",5,True,True,True,5}\).,5}\).
+m-0-4,comparison,Which number is smaller: {} or ,stem-completed,Which number is smaller: 3 or 5?,3,True,True,True,3}\).,3}\).

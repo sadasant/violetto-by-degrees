@@ -1,0 +1,21 @@
+id,q,a,first,second,full,partial,warm,correct_full,verified,warm_verified
+z-0-0-larger,Which number is larger: 3 or 8?,8,3,8,8}\).,3}Longrightarrow}?Longrightarrow]?Longrightarrow]?? The number of the 12,8}\).,True,False,True
+z-0-0-smaller,Which number is smaller: 3 or 8?,3,3,8,3}\).,3}\).,8}\).,True,True,False
+z-0-1-larger,Which number is larger: 8 or 3?,8,8,3,8}\).,8\Longrightarrow\)\)?.,8}\).,True,False,True
+z-0-1-smaller,Which number is smaller: 8 or 3?,3,8,3,3}\).,8\Longrightarrow\)\)? (the number of the 8th by the,8}\).,True,False,False
+z-1-0-larger,Which number is larger: 6 or 11?,11,6,11,11}\).,6}\).,6}\).,True,False,False
+z-1-0-smaller,Which number is smaller: 6 or 11?,6,6,11,6}\).,6}\).,6}\).,True,True,True
+z-1-1-larger,Which number is larger: 11 or 6?,11,11,6,11}\).,1}Longrightarrow}?\);\  \boxed{1} \times (the,6}\).,True,False,False
+z-1-1-smaller,Which number is smaller: 11 or 6?,6,11,6,6}\).,"1}Longrightarrow}?Longrightarrow}?\  
+\Longrightarrow \Longrightarrow \Longrightarrow \Longrightarrow",6}\).,True,False,True
+z-2-0-larger,Which number is larger: 4 or 9?,9,4,9,9}\).,4}\).,4}\).,True,False,False
+z-2-0-smaller,Which number is smaller: 4 or 9?,4,4,9,4}\).,4}\).,4}\).,True,True,True
+z-2-1-larger,Which number is larger: 9 or 4?,9,9,4,9}\).,9}\).,4}\).,True,True,False
+z-2-1-smaller,Which number is smaller: 9 or 4?,4,9,4,9}\).,9}\).,4}\).,False,False,False
+z-3-0-larger,Which number is larger: 2 or 7?,7,2,7,7}\).,"2}\Longrightarrow}?\ \boxed{\Longrightarrow}?\  
+\);\ \",7}\).,True,False,True
+z-3-0-smaller,Which number is smaller: 2 or 7?,2,2,7,2}\).,"2}\Longrightarrow}?\ \boxed{\Longrightarrow}?\  
+\);\\",7}\).,True,False,False
+z-3-1-larger,Which number is larger: 7 or 2?,7,7,2,7}\).,"2}\Longrightarrow}?\ \boxed{\Longrightarrow}?\  
+\);\\",7}\).,True,False,True
+z-3-1-smaller,Which number is smaller: 7 or 2?,2,7,2,7}\).,2}\Longrightarrow]?Longrightarrow]?Longrightarrow  \boxed{2}.Longrightarrow]? =,7}\).,False,False,False

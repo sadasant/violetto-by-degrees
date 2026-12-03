@@ -1,0 +1,177 @@
+[
+ {
+  "id": "oddprime",
+  "stage": 0,
+  "q": "What is the only even prime number?",
+  "worked": false,
+  "digest": "082bca49e2add1a48c2dcbe95f9b76f6b161645975e4677320d77967fb380df6"
+ },
+ {
+  "id": "m-0-1",
+  "stage": 0,
+  "q": "Which number is smaller: 5 or 7?",
+  "worked": false,
+  "digest": "a6452f4572099d119ff3384dd0b2254c1af98c7720365a9c5a9cd4cea743af3c"
+ },
+ {
+  "id": "t-015",
+  "stage": 0,
+  "q": "What is 2 × 1?",
+  "worked": false,
+  "digest": "da1f7b2c4efee7875cd8b3eb50b1c7db300e4b588c944c7a4009912e965547ed"
+ },
+ {
+  "id": "x-048",
+  "stage": 0,
+  "q": "Which is the only odd number among 6, 4, and 3?",
+  "worked": false,
+  "digest": "ff64d120276dbc63951fe92bc552f46bc506805b41957c444012b7d4c3a859f4"
+ },
+ {
+  "id": "t-197",
+  "stage": 0,
+  "q": "How many letters are in the word OX?",
+  "worked": false,
+  "digest": "cc2a8b7d9fee11616859564d34e587809fbd59311e5853f5cbb478908b4bfdbb"
+ },
+ {
+  "id": "m-1-3",
+  "stage": 0,
+  "q": "Which number is larger: 7 or 9?",
+  "worked": false,
+  "digest": "55fbbb0fa4561893f555708c218c3465fcf4f16f0da11d030338e67922cd4413"
+ },
+ {
+  "id": "t-048",
+  "stage": 0,
+  "q": "A box contains 4 buttons. No buttons are removed. How many are still in the box?",
+  "worked": false,
+  "digest": "5fc8061df89b6c6c78b2b8918c02f11bcbf1b79254e1736c0114ec96ab4bca54"
+ },
+ {
+  "id": "x-033",
+  "stage": 0,
+  "q": "How many letters are in the word GO?",
+  "worked": false,
+  "digest": "5b33674c682e4fcaa9c1aedf9a068d568063a967547a65a7f90e1701b9c748d0"
+ },
+ {
+  "id": "t-067",
+  "stage": 0,
+  "q": "What is 6 + 0?",
+  "worked": false,
+  "digest": "4b8401fa624c9e6c88463b1b7673101a2f1bb50a99aed56367c79689f3b4c7db"
+ },
+ {
+  "id": "t-131",
+  "stage": 0,
+  "q": "Which number is larger: 10 or 13?",
+  "worked": false,
+  "digest": "b5ba77f9924624bcd9ad351fafbd344ddaad4da2223a8769dbaf0c457a1a3448"
+ },
+ {
+  "id": "t-144",
+  "stage": 0,
+  "q": "One bag contains 12 apples. How many apples are there in one such bag?",
+  "worked": false,
+  "digest": "64b1895c973b3354a6b1d7c37f59bf18acb42a7e926852e03a840f3267452227"
+ },
+ {
+  "id": "t-188",
+  "stage": 0,
+  "q": "Which number is smaller: 24 or 21?",
+  "worked": false,
+  "digest": "11b594a0ffe8cfbde5c3420ca596c621af007f947128d2d8ef3d21479c025638"
+ },
+ {
+  "id": "t-153",
+  "stage": 0,
+  "q": "What is 15 − 0?",
+  "worked": false,
+  "digest": "60f65ecda2ed036f0eaa1d22a283e460536c3beb8eb07b2fd7473d2b5e77aa67"
+ },
+ {
+  "id": "x-314",
+  "stage": 0,
+  "q": "Which of 10 and 14 is greater?",
+  "worked": false,
+  "digest": "7c8d4652ffe132a227478c83d41778501493dc48902be9e8445ef201f8a0f72f"
+ },
+ {
+  "id": "x-326",
+  "stage": 0,
+  "q": "How much is 10 times 1?",
+  "worked": false,
+  "digest": "63514ea3b524aa301798295c23cbd6a36ade6340b17080bad0d658a42e9e0825"
+ },
+ {
+  "id": "x-105",
+  "stage": 0,
+  "q": "What is the smaller of 4 and 5?",
+  "worked": false,
+  "digest": "9f4454d9270e94c91aae61b4efd99d90b893abb16c6bedd5bb669e213590f221"
+ },
+ {
+  "id": "t-060",
+  "stage": 0,
+  "q": "What is 5 ÷ 1?",
+  "worked": false,
+  "digest": "342711b567beaabcdc6d6064187a7de6692f95ff8780102b8de0704e264a373b"
+ },
+ {
+  "id": "x-179",
+  "stage": 0,
+  "q": "Of 10, 6, and 12, which is largest?",
+  "worked": false,
+  "digest": "bedd9bc09ece9d8c30f86d23e0aec673d62d8f6012579eec6f9ec64ec451f6e6"
+ },
+ {
+  "id": "x-189",
+  "stage": 0,
+  "q": "What is 6 divided by 1?",
+  "worked": false,
+  "digest": "02caf68271359fc5c83eb5239cd9dbc7822398aad35849acc2a9a78f331ffa2e"
+ },
+ {
+  "id": "x-082",
+  "stage": 0,
+  "q": "Which is the only odd number among 6, 8, and 5?",
+  "worked": false,
+  "digest": "ebe829ba6b30ef27b9af4a42cf228903ea18afcab850a6dfdd2cb3c29e37b4b8"
+ },
+ {
+  "id": "m-0-4",
+  "stage": 0,
+  "q": "Which number is smaller: 3 or 5?",
+  "worked": false,
+  "digest": "08434df7d2e96427e1f4d45fc95e560835f934e7bec450675f69476462ca5827"
+ },
+ {
+  "id": "days",
+  "stage": 1,
+  "q": "How many days are in one week?",
+  "worked": false,
+  "digest": "fb4cbba5058f23e683af33508617180e05511906ca2058dab8f1d7eb1dc97d20"
+ },
+ {
+  "id": "half",
+  "stage": 2,
+  "q": "What is half of 18?",
+  "worked": false,
+  "digest": "fae81483a597bc106f20370729c3617a2452bc6817abd9ecdfb098f7c289a1a7"
+ },
+ {
+  "id": "hours",
+  "stage": 3,
+  "q": "How many hours are in two days?",
+  "worked": false,
+  "digest": "e2a8af6d471da9bbc2b81c9630352ddfc99446001728616ad90c6a10e8b08f9f"
+ },
+ {
+  "id": "outfits",
+  "stage": 4,
+  "q": "I have 3 shirts and 4 hats. How many different shirt-and-hat pairs can I wear? Show why.",
+  "worked": true,
+  "digest": "e12b727ea89134c4ac722240c4775e2ab8775efb8247c3f443542b56ed2210aa"
+ }
+]

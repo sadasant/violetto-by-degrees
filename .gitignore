@@ -1,0 +1,5 @@
+/build/
+/site/bank/
+/site/runtime/
+/node_modules/
+__pycache__/
