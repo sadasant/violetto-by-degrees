@@ -176,7 +176,7 @@ const fragment = `#version 300 es
 precision highp float;
 in vec2 local,uv; in float pigment,tone,distanceInk;
 flat in vec3 marks;
-uniform sampler2D plate; uniform float nib,pass; out vec4 color;
+uniform sampler2D plate; uniform float nib,pass; uniform vec4 calm[2]; out vec4 color;
 float hash(vec2 p){
   vec3 v=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
   v+=dot(v,v.yzx+19.19);return fract((v.x+v.y)*v.z);
@@ -184,6 +184,9 @@ float hash(vec2 p){
 float tooth(vec2 p){
   vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
   return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);
+}
+float away(vec4 box){
+  return length(max(max(box.xy-gl_FragCoord.xy,gl_FragCoord.xy-box.zw),0.));
 }
 void main(){
   float grain=texture(plate,uv*.139+pigment).r;
@@ -201,6 +204,8 @@ void main(){
     float f=.80*abs(fract(h*14.+.23+wave)-.5)*2.+.16*tooth(p*3.4)+.035*tooth(p*18.);
     float spread=clamp(fwidth(f)*.48,.012,.09), level=mix(marks.x,marks.y,pass);
     float silver=1.-smoothstep(level-spread,level+spread,f);
+    // Bands give way to the page's text; the stone and its edges stay.
+    silver*=smoothstep(4.*nib,72.*nib,min(away(calm[0]),away(calm[1])));
     s=mix(s,.59+.24*grain+tone,silver*smoothstep(.8,2.,min(edge.x,edge.y)));
   }
   s+=lip*rim*(.30+.78*grain+.27*pigment);
@@ -277,6 +282,7 @@ function renderer(canvas, packs, touch, bank) {
   const lens = gl.getUniformLocation(stone, 'lens'),
     nib = gl.getUniformLocation(stone, 'nib'),
     pass = gl.getUniformLocation(stone, 'pass'),
+    quiet = gl.getUniformLocation(stone, 'calm'),
     time = gl.getUniformLocation(stone, 'now');
   gl.useProgram(stone);
   gl.enable(gl.DEPTH_TEST);
@@ -325,13 +331,14 @@ function renderer(canvas, packs, touch, bank) {
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, mask, gl.NEAREST);
   }
-  return (births, dirty, now, dpr, ink) => {
+  return (births, dirty, now, dpr, ink, calm) => {
     const { width: w, height: h } = canvas;
     const inkAndDepth = gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT;
     gl.viewport(0, 0, w, h);
     gl.uniform2f(lens, (1.55 * h) / w, 1.55);
     gl.uniform1f(nib, 1.24 * dpr);
     gl.uniform1f(time, now);
+    gl.uniform4fv(quiet, calm);
     const t = ink ? Math.max(0, Math.min(1, (now - ink.start) / ink.duration)) : 1;
     gl.uniform1f(pass, t * t * (3 - 2 * t));
     if (dirty) {
@@ -361,9 +368,11 @@ function renderer(canvas, packs, touch, bank) {
   };
 }
 
-export function quarry(canvas, bank) {
+// Survey contours fade out behind the first two `text` blocks, wherever the page puts them.
+export function quarry(canvas, bank, text = []) {
   const packs = layout(bank),
     births = new Float32Array(packs.length).fill(Infinity),
+    calm = new Float32Array(8),
     touch = matchMedia('(pointer: coarse)').matches;
   let gpu,
     ink,
@@ -385,6 +394,26 @@ export function quarry(canvas, bank) {
   function request() {
     if (!frame && gpu && !document.hidden) frame = requestAnimationFrame(draw);
   }
+  // Text boxes in canvas pixels, y up. A block that is not laid out calms nothing.
+  function measure() {
+    const field = canvas.getBoundingClientRect(),
+      x = canvas.width / field.width,
+      y = canvas.height / field.height;
+    calm.fill(-1e6);
+    [...text].slice(0, 2).forEach((block, i) => {
+      const box = block.getBoundingClientRect();
+      if (box.width)
+        calm.set(
+          [
+            (box.left - field.left) * x,
+            (field.bottom - box.bottom) * y,
+            (box.right - field.left) * x,
+            (field.bottom - box.top) * y,
+          ],
+          i * 4,
+        );
+    });
+  }
   function draw(ms) {
     frame = 0;
     if (!gpu) return;
@@ -400,12 +429,18 @@ export function quarry(canvas, bank) {
       canvas.height = h;
       dirty = true;
     }
-    gpu(births, dirty, ms / 1000, dpr, ink);
+    if (ink) measure();
+    gpu(births, dirty, ms / 1000, dpr, ink, calm);
     dirty = false;
     if (ms / 1000 < until || (ink && ms / 1000 < ink.start + ink.duration)) request();
   }
   new ResizeObserver(request).observe(canvas);
   document.addEventListener('visibilitychange', request);
+  // The contours follow the text when it grows, moves or scrolls over them.
+  const follow = () => ink && request();
+  const moved = new ResizeObserver(follow);
+  for (const block of text) moved.observe(block);
+  addEventListener('scroll', follow, { passive: true });
   function reveal(saved, instant = false) {
     const now = performance.now() / 1000;
     packs.forEach((p, i) => {

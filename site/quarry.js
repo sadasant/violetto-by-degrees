@@ -11,6 +11,7 @@ const stages = [
   'V · Combinations',
   'VI · Open questions',
 ];
+const reading = document.querySelectorAll('.entry, .action'); // Contours stay out from behind these.
 const cacheName = `violetto-degrees-v1:${new URL('.', location.href).pathname}`;
 const lastRunKey = 'violetto-quarry:last-run';
 let bank,
@@ -54,7 +55,7 @@ async function refreshSaved() {
 }
 function ledger(instant = false) {
   const here = bank.groups.filter((g) => saved.has(g.hash));
-  if (here.length) scene ??= quarry($('field'), bank);
+  if (here.length) scene ??= quarry($('field'), bank, reading);
   scene?.reveal(saved, instant);
   $('held').textContent = `${mb(bytes(here))} of ${mb(bytes(bank.groups))} here`;
   $('count').textContent =
@@ -433,7 +434,7 @@ try {
     await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
   }
   // The static entry reports WebGL availability on arrival; the preview waits for real stones.
-  if (!catalog) scene ??= quarry($('field'), bank);
+  if (!catalog) scene ??= quarry($('field'), bank, reading);
   const requests = await firstRequests;
   if (!busy && (requests.length || !firstVisit)) {
     saved = hashes(requests);
