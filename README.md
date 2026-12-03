@@ -54,7 +54,7 @@ All 25 menu questions have recordings. Only the matching file is requested, afte
 
 ```sh
 python3 tools/prepare.py --rebuild-bank
-python3 tools/inspect.py 6
+python3 tools/reconstruct.py 6
 # 580,349,877 compressed bytes; reconstructed SHA-256
 # 5be5ccafe0cbf21a0e0b4067d277ea99800c33288b5112718d9a53b99ec4ea64
 ```
@@ -63,7 +63,7 @@ For a worked trace reproduction on x86-64 Linux, set `SRC` to the unpacked [llam
 
 ```sh
 mkdir -p build
-python3 tools/inspect.py 1 --out build/starter.gguf
+python3 tools/reconstruct.py 1 --out build/starter.gguf
 gzip -dc recipe/cohorts.i32.gz > build/cohorts.bin
 python3 -c 'import json; print(json.dumps(json.load(open("recipe/trajectories.json"))["oddprime"]))' > build/prime.json
 c++ -std=c++20 -O2 -I"$SRC/include" -I"$SRC/ggml/include" -I"$SRC/vendor" tools/trace.cpp -L"$LIB" -Wl,-rpath,"$LIB" -lllama -lggml -lggml-base -o build/trace

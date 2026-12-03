@@ -26,6 +26,8 @@ jobs:
         run: |
           python3 tools/data-check.py
           python3 -m py_compile tools/*.py
+          # Each tool must start on the runner's Python: a file named like a standard module once broke them.
+          for tool in prepare reconstruct; do python3 "tools/$tool.py" --help > /dev/null; done
           for file in site/assemble.js tools/*.mjs; do node --check "$file"; done
       - name: Install Chromium
         run: |
