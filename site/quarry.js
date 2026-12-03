@@ -95,7 +95,7 @@ function menu() {
   $('free').hidden = !full;
   if (first) {
     $('instruction').textContent =
-      `Choose one · ${mb(bytes(missing(0)))} of weights, plus runtime · 670 MB temporary storage`;
+      `Choose one · up to ${mb(bytes(missing(0)))} of weights, plus runtime · 670 MB temporary storage`;
     for (const id of ['oddprime', 'm-0-1', 't-015'])
       choice(
         list,
@@ -260,6 +260,11 @@ async function showSurvey(q, tokens) {
 async function run(q) {
   if (busy) return;
   busy = true;
+  $('status').textContent = 'Checking saved weights…';
+  if (!(await ready)) {
+    busy = false;
+    return;
+  }
   clearSurvey();
   if ($('shelf').open) $('shelf').close();
   $('choices').replaceChildren();
@@ -402,7 +407,7 @@ async function readJSON(url) {
   if (!r.ok) throw Error(`Could not load ${url} (${r.status}).`);
   return r.json();
 }
-try {
+async function initialize() {
   const catalog = $('quarry-catalog');
   [bank, questions] = catalog
     ? JSON.parse(catalog.textContent)
@@ -425,8 +430,7 @@ try {
     resumeCaption();
     menu();
   };
-  // Only a run saves bundles, and every run records its first step. With no record there
-  // is nothing to wait for: offer the first questions now, and correct them if storage disagrees.
+  // Offer an upper bound now. Even an early choice uses the actual inventory below.
   const firstVisit = readRecord() === null;
   if (firstVisit) {
     show();
@@ -436,12 +440,15 @@ try {
   // The static entry reports WebGL availability on arrival; the preview waits for real stones.
   if (!catalog) scene ??= quarry($('field'), bank, reading);
   const requests = await firstRequests;
-  if (!busy && (requests.length || !firstVisit)) {
+  if (requests.length || !firstVisit) {
     saved = hashes(requests);
     show();
   }
-} catch (e) {
+  return true;
+}
+const ready = initialize().catch((e) => {
   $('choices').replaceChildren();
   $('instruction').textContent = '';
   $('status').textContent = `Cannot open the quarry: ${e.message || e}`;
-}
+  return false;
+});

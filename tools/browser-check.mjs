@@ -155,8 +155,25 @@ try {
   await page.reload();
   await page.locator('#shelf-open').waitFor();
   await page.locator('#status').filter({ hasText: /^Interrupted · Degree I · Opening the model/ }).waitFor();
-  await page.locator('#shelf-open').click();
-  await ask('#saved-choices [data-question=oddprime]');
+
+  // The diagnostic can be missing even when the weights survived. Click before the listing arrives.
+  await page.evaluate(() => localStorage.removeItem('violetto-quarry:last-run'));
+  await page.addInitScript(() => {
+    const keys = Cache.prototype.keys;
+    const gate = new Promise((resolve) => { window.finishListing = resolve; });
+    Cache.prototype.keys = async function (...args) {
+      await gate;
+      return keys.apply(this, args);
+    };
+  });
+  await page.reload({ waitUntil: 'commit' });
+  await page.locator('#choices [data-question=oddprime]').click();
+  assert.equal(await page.locator('#pause').isVisible(), false, 'No download before the inventory is known');
+  await page.evaluate(() => window.finishListing());
+  await page.getByText('The stones are still.', { exact: true }).waitFor();
+  assert.equal(await page.locator('#count').innerText(), '1,943 stones');
+  await page.locator('#shelf-open').waitFor({ timeout: 180000 });
+  assert.equal(await page.locator('#status').innerText(), 'Generated on this device.');
   assert.equal(await page.locator('#title').innerText(), '2');
   assert.deepEqual(weights(), beforeReplay);
   console.log(
