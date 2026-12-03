@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const url = process.argv[2] || 'http://localhost:8000';
+const [url, mode] = process.argv.slice(2);
+assert(url && ['static', 'bundled'].includes(mode), 'Usage: node tools/load-check.mjs URL static|bundled');
+const bundled = mode === 'bundled';
 // Decoded bytes of everything the static entry requests, and the compressed bundled document.
 // Raise a budget only on purpose: every byte here arrives before the first question.
 const staticBudget = 150_000,
@@ -43,7 +45,7 @@ try {
         .map((r) => r.name),
     };
   });
-  const bundled = (await page.locator('#quarry-catalog').count()) === 1;
+  assert.equal(await page.locator('#quarry-catalog').count(), bundled ? 1 : 0, `Expected the ${mode} entry`);
   if (bundled) {
     assert.deepEqual(requests, [page.url()], 'The bundled entry is one request');
     assert(

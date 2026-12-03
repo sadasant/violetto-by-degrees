@@ -34,8 +34,12 @@ def check():
     if sorted({q['stage'] for q in questions}) != list(range(len(stages)-1)): raise ValueError('A degree has no question to offer')
     traces = {path.stem: path.stat().st_size for path in (SITE/'traces').glob('*.u8')}
     if sorted(traces) != sorted(ids): raise ValueError('Questions and recordings differ: '+', '.join(sorted(set(traces) ^ set(ids))))
+    trajectories = json.loads((ROOT/'recipe/trajectories.json').read_text())
+    if traces.keys() != trajectories.keys(): raise ValueError('Recordings and token trajectories have different question ids')
     for name, size in traces.items():
-        if not size or size % FRAME: raise ValueError('Recording is not whole frames: '+name)
+        tokens = len(trajectories[name]['ids'])  # Includes the stop token, like the browser replay.
+        if not tokens or size != tokens*FRAME:
+            raise ValueError(f'{name}: expected {tokens} recorded frames ({tokens*FRAME} bytes), found {size} bytes')
 
     # The visitor decides from these numbers; the page states them in prose.
     notes = ' '.join((SITE/'index.html').read_text().split())
