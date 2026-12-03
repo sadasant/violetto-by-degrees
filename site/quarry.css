@@ -173,6 +173,7 @@ h1 {
   font: clamp(34px, 4.6vw, 70px)/1.16 var(--hand);
   letter-spacing: -0.045em;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 h1:focus {
   outline: none;

@@ -114,6 +114,39 @@ try {
   // This answer splits a multi-byte character across two tokens. Free input must still finish.
   await page.locator('#prompt').fill('A train leaves at 3 pm and arrives at 7 pm. How long is the trip?');
   await ask('#free button');
+
+  // Exercise the answer display with fixed outputs, independent of how the model words a reply.
+  async function display(text, finish_reason = 'stop') {
+    await page.evaluate(async (choice) => {
+      const { Wllama } = await import('./runtime/wllama.js');
+      const complete = Wllama.prototype.createCompletion;
+      Wllama.prototype.createCompletion = () => {
+        Wllama.prototype.createCompletion = complete;
+        return { choices: [choice] };
+      };
+    }, { text, finish_reason });
+    await page.locator('#prompt').fill('Show your working.');
+    await page.locator('#free button').click();
+    await page.locator('#shelf-open').waitFor();
+  }
+  await display(String.raw`\(\frac{2}{3}^2\) and \(\frac{11}{12}^2\). Final: \boxed{3\frac{1}{2}}`);
+  assert.match(await page.locator('#title').innerText(), /^3\s+½$/);
+  assert.match(await page.locator('#answer').innerText(), /⅔\^2 and \\frac\{11\}\{12\}\^2\. Final: 3\s+½/);
+  await display(String.raw`First term: \(\boxed{2}\). Next add 4, then`, 'length');
+  assert.equal(await page.locator('#title').innerText(), 'Partial answer.');
+  assert.match(await page.locator('#answer').innerText(), /Next add 4, then$/);
+  assert.match(await page.locator('#status').innerText(), /token limit reached/);
+  const viewport = page.viewportSize();
+  const integer = '100000000000000000000000';
+  await display(`Final: \\boxed{${integer}}`);
+  assert.equal(await page.locator('#title').innerText(), integer);
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 740 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+  await page.setViewportSize(viewport);
+  console.log('Mixed fractions, partial answers and 24-digit mobile titles passed');
+
   // A smaller question must reopen its exact mask even after the complete bank was cached.
   const beforeReplay = weights();
   await page.locator('#shelf-open').click();

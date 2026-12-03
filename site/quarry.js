@@ -131,6 +131,13 @@ const symbols = {
   neq: '≠',
   approx: '≈',
 };
+// A single glyph keeps 3½ distinct from 31/2 and ⅔^2 distinct from 2/3^2.
+// Leave fractions without a glyph in TeX so their operands stay grouped.
+const fractions = {
+  '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾',
+  '1/5': '⅕', '2/5': '⅖', '3/5': '⅗', '4/5': '⅘', '1/6': '⅙', '5/6': '⅚',
+  '1/7': '⅐', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞', '1/9': '⅑', '1/10': '⅒',
+};
 function readable(text) {
   let s = text,
     before;
@@ -138,9 +145,10 @@ function readable(text) {
     before = s;
     s = s
       .replace(/\\(?:boxed|text|textbf|mathrm|mathbf)\{([^{}]*)\}/g, '$1')
-      .replace(/\\[dt]?frac\{([\w.]+)\}\{([\w.]+)\}/g, '$1/$2');
+      .replace(/\\[dt]?frac\{(\d+)\}\{(\d+)\}/g, (tex, n, d) => fractions[`${n}/${d}`] ?? tex);
   } while (s !== before);
   return s
+    .replace(/(\d)([¼-¾⅐-⅞])/g, '$1\u00a0$2') // Give the whole number room beside the fraction.
     .replace(/\\[()[\]]/g, '')
     .replace(/\\([a-z]+)(?![a-zA-Z])/g, (command, name) => symbols[name] ?? command)
     .replace(/\\([%$#&])/g, '$1')
@@ -322,17 +330,15 @@ async function run(q) {
     $('pause').textContent = 'Stop generation';
     $('pause').hidden = false;
     const { c, exact } = await generate(slice.model, q, controller.signal);
-    const short = !q.worked && c.text.match(/^([^}]+)\}\\\)\.?$/)?.[1];
-    // A worked answer boxes its result last; lift it into the title so it is never below the fold.
-    const result = !short && boxed(c.text);
+    const stopped = c.finish_reason === 'stop';
+    const short = stopped && !q.worked && c.text.match(/^([^}]+)\}\\\)\.?$/)?.[1];
+    const result = stopped && !short && boxed(c.text);
+    const fallback = !stopped
+      ? 'Partial answer.'
+      : q.id === 'free' ? 'Your answer.' : 'A worked answer.';
     caption(
       'Violetto has answered your call.',
-      short ||
-        (result && result.length <= 24
-          ? result
-          : q.id === 'free'
-            ? 'Your answer.'
-            : 'A worked answer.'),
+      short || (result && result.length <= 24 ? result : fallback),
       q.q,
     );
     if (!short) {
@@ -340,12 +346,11 @@ async function run(q) {
       answer.hidden = false;
       answer.scrollTop = 0;
     }
-    $('status').textContent =
-      q.digest && !exact
+    $('status').textContent = !stopped
+      ? 'Generated here; token limit reached.'
+      : q.digest && !exact
         ? 'Generated here; this differs from the reference.'
-        : c.finish_reason !== 'stop'
-          ? 'Generated here; token limit reached.'
-          : 'Generated on this device.';
+        : 'Generated on this device.';
     record(`Completed · ${step}`);
     if (exact && !$('field').hidden) void showSurvey(q, c.logprobs.content);
   } catch (e) {
