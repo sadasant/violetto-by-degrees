@@ -15,7 +15,6 @@ const cacheName = `violetto-degrees-v1:${new URL('.', location.href).pathname}`;
 const lastRunKey = 'violetto-quarry:last-run';
 let bank,
   questions,
-  cache,
   scene,
   saved = new Set(),
   busy = false,
@@ -43,8 +42,15 @@ function readRecord() {
 const groupsFor = (stage) => bank.groups.filter((g) => g.stage <= stage);
 const missing = (stage) => groupsFor(stage).filter((g) => !saved.has(g.hash));
 const bytes = (groups) => groups.reduce((n, g) => n + g.size, 0);
+const hashes = (requests) => new Set(requests.map((r) => r.url.split('/').pop().split('.')[0]));
+// A browser can take most of a second to open site storage for a new visitor. Ask now,
+// while the catalogs are still on their way.
+const cache = (async () => caches.open(cacheName))();
+const savedRequests = async () => (await cache).keys();
+const firstRequests = savedRequests();
+firstRequests.catch(() => {}); // Reported at startup, where the menu waits for it.
 async function refreshSaved() {
-  saved = new Set((await cache.keys()).map((r) => r.url.split('/').pop().split('.')[0]));
+  saved = hashes(await savedRequests());
 }
 function ledger(instant = false) {
   const here = bank.groups.filter((g) => saved.has(g.hash));
@@ -413,13 +419,28 @@ try {
     if (!busy && last?.startsWith('Interrupted · '))
       $('status').textContent = `${last}. A closed or reloaded tab can leave this mark.`;
   }).catch(() => {}); // If private file storage is unavailable, still show the tutorial.
-  // The static entry reports WebGL availability immediately; the preview waits for real stones.
-  if (!catalog) scene = quarry($('field'), bank);
-  cache = await caches.open(cacheName);
-  await refreshSaved();
-  ledger(true);
-  resumeCaption();
-  menu();
+  const show = () => {
+    ledger(true);
+    resumeCaption();
+    menu();
+  };
+  // Only a run saves bundles, and every run records its first step. With no record there
+  // is nothing to wait for: offer the first questions now, and correct them if storage disagrees.
+  const firstVisit = readRecord() === null;
+  if (firstVisit) {
+    show();
+    // Starting WebGL can hold the page for a moment. Let the questions paint first.
+    await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
+  }
+  // The static entry reports WebGL availability on arrival; the preview waits for real stones.
+  if (!catalog) scene ??= quarry($('field'), bank);
+  const requests = await firstRequests;
+  if (!busy && (requests.length || !firstVisit)) {
+    saved = hashes(requests);
+    show();
+  }
 } catch (e) {
+  $('choices').replaceChildren();
+  $('instruction').textContent = '';
   $('status').textContent = `Cannot open the quarry: ${e.message || e}`;
 }
