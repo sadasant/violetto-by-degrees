@@ -1,4 +1,4 @@
-import { plate } from './score.js';
+import { reveal } from './pier.js';
 const $ = (id) => document.getElementById(id),
   el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
 const mb = (b) => `${(b / 1e6).toFixed(1)} MB`,
@@ -8,18 +8,13 @@ let bank,
   questions,
   cache,
   saved = new Set(),
-  old = new Set(),
   busy = false,
   model,
   loaded = -1,
   cancel;
-let trace,
-  pieces = [],
-  lastQuestion,
-  lastCost = 0;
+let lastQuestion;
 const groupsFor = (s) => bank.groups.filter((g) => g.stage <= s),
   missing = (s) => groupsFor(s).filter((g) => !saved.has(g.hash));
-const roman = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 const tell = (t) => {
   $('status').textContent = t;
 };
@@ -34,90 +29,35 @@ async function refreshSaved() {
 function ledger() {
   const total = sum(bank.groups),
     have = sum(bank.groups.filter((g) => saved.has(g.hash)));
-  $('meter').value = have / total;
+  reveal(have / total);
+  $('held').hidden = !have;
   $('percent').textContent = `${((100 * have) / total).toFixed(1)}%`;
-  $('stored').textContent = `${mb(have)} of ${mb(total)} in weight files saved.`;
 }
-function savedGroups(stage) {
-  const groups = new Map();
-  for (const g of groupsFor(stage))
-    if (saved.has(g.hash)) for (const [k] of g.members) groups.set(k, !old.has(g.hash));
-  return groups;
-}
-function weightPlate(stage) {
-  stopScore();
-  plate(null, savedGroups(stage));
-  $('plate-title').textContent = 'Weight files on this device';
-  $('score').ariaLabel = 'Saved feed-forward channel groups by layer';
-  $('caption').textContent =
-    'One row per layer. Grey marks were already here; bright marks have just arrived. These are weights, before inference.';
-  $('scrub').hidden = true;
-}
-function showFrame() {
-  const k = Number($('frame').value);
-  plate(trace.subarray(k * 1248, (k + 1) * 1248), savedGroups(loaded));
-  $('frame-label').textContent = `${k + 1}/${pieces.length} · ${pieces[k]}`;
-  $('score').ariaLabel =
-    `Reference feed-forward activations for output token ${k + 1}: ${pieces[k]}`;
-}
-let playback;
-function stopScore() {
-  clearInterval(playback);
-  playback = null;
-  $('play').textContent = 'Play the score';
-}
-function playScore() {
-  if (playback) return stopScore();
-  if ($('frame').value === $('frame').max) $('frame').value = '0';
-  showFrame();
-  $('play').textContent = 'Pause the score';
-  playback = setInterval(
-    () => {
-      $('frame').stepUp();
-      showFrame();
-      if ($('frame').value === $('frame').max) stopScore();
-    },
-    pieces.length < 8 ? 650 : 200,
-  );
-}
-$('play').onclick = playScore;
-$('frame').oninput = () => {
-  stopScore();
-  showFrame();
-};
-function choice(parent, q, label, index) {
-  const b = el('button', '');
+function choice(parent, q, label, cost) {
+  const b = el('button', label);
   b.className = 'choice';
   b.dataset.question = q.id;
-  b.append(el('span', index), document.createTextNode(label), el('i', '↗'));
-  b.disabled = busy;
+  if (cost) b.append(el('small', cost));
   b.onclick = () => run(q);
   parent.append(b);
 }
 function menu() {
-  const next = roman.findIndex((_, i) => missing(i).length > 0),
+  const next = [0, 1, 2, 3, 4, 5].findIndex((i) => missing(i).length > 0),
     stage = next === -1 ? 5 : next;
-  $('degree').textContent = next === -1 ? 'Complete' : 'Degree ' + roman[stage];
+  $('menu').hidden = false;
+  $('cost').hidden = stage !== 0;
   $('cost').textContent =
-    stage === 0
-      ? `Tap to download ${mb(sum(missing(0)))}`
-      : next === -1
-        ? 'No more weights to download'
-        : 'Choose how far to go';
+    `Choose one to download ${mb(sum(missing(0)))} of weights, plus the runtime. Violetto answers on your device.`;
   $('pick-title').textContent =
-    stage === 0
-      ? 'Where shall we begin?'
-      : next === -1
-        ? 'The whole model is here.'
-        : 'What shall we ask next?';
+    stage === 0 ? 'Ask into the storm.' : next === -1 ? 'All of Violetto is here.' : 'Ask again.';
   const dest = $('choices');
   dest.replaceChildren();
   const starter = questions.filter((q) => q.stage === 0);
   const ids = ['oddprime', 't-197', 'm-0-1'];
   if (stage === 0) {
-    ids.forEach((id, i) => {
+    ids.forEach((id) => {
       const q = starter.find((x) => x.id === id);
-      choice(dest, q, q.q, '0' + (i + 1));
+      choice(dest, q, q.q);
     });
   } else {
     const q = starter.find((q) => q.id === (lastQuestion === 't-197' ? 'm-0-1' : 't-197'));
@@ -129,38 +69,45 @@ function menu() {
   }
   $('more').hidden = stage === 0;
   $('shelf').replaceChildren();
-  for (const q of questions.filter((q) => !missing(q.stage).length))
-    choice($('shelf'), q, q.q, 'Saved');
-  $('more').querySelector('summary').textContent = 'Browse all saved questions';
+  for (const q of questions.filter((q) => !missing(q.stage).length)) choice($('shelf'), q, q.q);
+  $('more').querySelector('summary').textContent =
+    `${$('shelf').childElementCount} questions already here`;
   $('free').hidden = next !== -1;
-  for (const e of $('free').elements) e.disabled = busy;
 }
 function assemble(stage) {
   return new Promise((resolve, reject) => {
     const worker = new Worker('./assemble.js');
+    const cost = sum(missing(stage));
+    let pausing = false;
     function end(fn, x) {
       worker.terminate();
       cancel = null;
       $('pause').hidden = true;
+      $('transfer').hidden = true;
       fn(x);
     }
-    cancel = () => end(reject, Error('Paused. Completed files are saved; choose again to resume.'));
-    $('pause').textContent = 'Pause';
+    cancel = () => {
+      pausing = true;
+      worker.postMessage({ pause: true });
+      $('pause').hidden = true;
+      tell('Pausing…');
+    };
+    $('pause').textContent = cost ? 'Pause download' : 'Cancel';
     $('pause').hidden = false;
+    $('transfer').hidden = !cost;
+    $('transfer').textContent = `0 MB of ${mb(cost)} saved`;
     worker.onerror = (e) => end(reject, Error(e.message));
     worker.onmessage = ({ data }) => {
-      if (data.error) end(reject, Error(data.error));
+      if (pausing && (data.error || data.file))
+        end(reject, Error('Paused. Completed files are saved; choose again to resume.'));
+      else if (data.error) end(reject, Error(data.error));
       else if (data.file) end(resolve, data.file);
-      else {
+      else if (!saved.has(data.saved)) {
         saved.add(data.saved);
         ledger();
-        weightPlate(stage);
         const left = sum(missing(stage));
-        tell(
-          left
-            ? `${mb(left)} still to save for this question.`
-            : 'Weights saved. Reconstructing the model image…',
-        );
+        $('transfer').textContent = `${mb(cost - left)} of ${mb(cost)} saved`;
+        if (!left && !pausing) tell('Weights saved. Gathering them on this device…');
       }
     };
     worker.postMessage({
@@ -182,33 +129,26 @@ async function digest(v) {
     (x) => x.toString(16).padStart(2, '0'),
   ).join('');
 }
-function reply(q, text, meta, input, ids) {
+function reply(q, text) {
   const a = el('article', ''),
     asked = el('p', q.q),
-    out = el('p', q.worked ? text : text.match(/^([^}]+)\}\\\)\.?$/)?.[1] || text),
-    info = el('p', meta);
+    out = el('p', q.worked ? text : text.match(/^([^}]+)\}\\\)\.?$/)?.[1] || text);
   asked.className = 'asked';
-  out.className = 'response';
-  info.className = 'meta';
-  const raw = el('details', '');
-  raw.append(
-    el('summary', 'Inspect the generation'),
-    el(
-      'pre',
-      `Prompt supplied:\n${input}\n\nGenerated text:\n${text}\n\nGenerated token IDs:\n${ids.join(', ')}`,
-    ),
-  );
-  a.append(asked, out, info, raw);
-  $('chat').prepend(a);
+  out.className = q.worked ? 'response worked' : 'response';
+  a.append(asked, out);
+  $('chat').append(a);
 }
 async function run(q) {
   if (busy) return;
   busy = true;
-  old = new Set(saved);
-  lastCost = sum(missing(q.stage));
-  menu();
-  weightPlate(q.stage);
+  $('menu').hidden = true;
   $('more').open = false;
+  $('earlier').open = false;
+  if ($('chat').firstChild) $('history').prepend($('chat').firstChild);
+  $('earlier').hidden = !$('history').childElementCount;
+  $('asked').textContent = q.q || 'Bring the rest of Violetto here.';
+  $('calling').hidden = false;
+  window.scrollTo(0, 0);
   try {
     if (loaded !== q.stage) {
       if (model) {
@@ -216,7 +156,11 @@ async function run(q) {
         model = null;
         loaded = -1;
       }
-      tell(lastCost ? 'Bringing this slice here…' : 'Opening this slice from saved weights…');
+      tell(
+        missing(q.stage).length
+          ? 'Drawing Violetto out of the storm…'
+          : 'Opening the weights already here…',
+      );
       const file = await assemble(q.stage);
       tell('Opening Violetto on this device…');
       const { Wllama } = await import('./runtime/wllama.js');
@@ -234,7 +178,7 @@ async function run(q) {
       loaded = q.stage;
     }
     if (q.id === 'finish') {
-      tell('All weights are here. You can ask your own math question.');
+      tell('');
       return;
     }
     tell('Violetto is writing an answer on this device…');
@@ -267,28 +211,14 @@ async function run(q) {
       ids.at(-1) === 151643 &&
       (await digest([input, ids, c.text])) === q.digest;
     lastQuestion = q.id;
-    const meta = `${ids.length} tokens · ${c.finish_reason === 'stop' ? 'stopped naturally' : 'token limit reached'} · ${mb(lastCost)} new weights`;
-    reply(q, c.text, meta, prompt, ids);
-    if (exact) {
-      trace = traces.get(q.id);
-      if (trace.length !== ids.length * 1248)
-        throw Error('The reference score has the wrong length.');
-      pieces = entries.map((t) => (t.id === 151643 ? 'stop' : t.token || `ID ${t.id}`));
-      $('frame').value = '0';
-      $('frame').max = String(ids.length - 1);
-      $('scrub').hidden = false;
-      showFrame();
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) playScore();
-      $('plate-title').textContent = 'The answer’s reference score';
-      $('caption').textContent =
-        `“${q.q}” Same slice, matching tokens. Height is reference activity. Bright points mark newly downloaded groups; grey points were already here.`;
-      tell('Answer generated here. The reference score is ready to read.');
-    } else
-      tell(
-        q.digest
-          ? 'The local generation differed from the reference. No activation score is shown.'
-          : 'Generated on the full model. No reference score for free input.',
-      );
+    reply(q, c.text);
+    tell(
+      q.digest && !exact
+        ? 'Generated here; this answer differed from the reference.'
+        : c.finish_reason !== 'stop'
+          ? 'Generated here; token limit reached.'
+          : 'Answered on this device.',
+    );
   } catch (e) {
     tell(
       `${e.message || e}${e.name === 'QuotaExceededError' ? ' Free some site storage and retry.' : ''}`,
@@ -299,6 +229,7 @@ async function run(q) {
     }
   } finally {
     cancel = null;
+    $('calling').hidden = true;
     $('pause').hidden = true;
     busy = false;
     await refreshSaved();
@@ -311,18 +242,10 @@ $('free').onsubmit = (e) => {
   if ($('prompt').value.trim())
     run({ id: 'free', stage: 5, worked: true, q: $('prompt').value.trim() });
 };
-const traces = new Map();
 try {
   [bank, questions] = await Promise.all(
     ['./bank/index.json', './questions.json'].map(async (u) => (await get(u)).json()),
   );
-  // Small reference measurements, not weights or model outputs. In memory for the offline menu.
-  await Promise.all(
-    questions.map(async (q) =>
-      traces.set(q.id, new Uint8Array(await (await get(`./traces/${q.id}.u8`)).arrayBuffer())),
-    ),
-  );
-  plate(traces.get('oddprime').subarray(0, 1248));
   if (!globalThis.caches || !globalThis.DecompressionStream)
     throw Error('Use a current browser on HTTPS with site storage enabled.');
   cache = await caches.open(cacheName);
