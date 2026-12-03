@@ -1,0 +1,20 @@
+Violetto by Degrees — browser weight bundles
+
+Original model: Limite 1B - Violetto by Paradigma.
+https://huggingface.co/paradigma-inc/limite-1b-violetto/tree/190ee8d9c6777b7c5f8e7592cc00caf495a90ca7
+Technical report: https://doi.org/10.48550/arXiv.2611.21646
+
+Q4_K_M GGUF quantization: mradermacher.
+https://huggingface.co/mradermacher/limite-1b-violetto-GGUF/tree/aadad2620806b669ea81ac50f67749aacaed6d04
+Source file: limite-1b-violetto.Q4_K_M.gguf
+SHA-256: 5be5ccafe0cbf21a0e0b4067d277ea99800c33288b5112718d9a53b99ec4ea64
+
+Packaging changes by the Violetto by Degrees project: the bank/*.bin files
+contain reordered, losslessly compressed byte ranges from the GGUF, grouped
+for progressive download. The complete bank reconstructs the original GGUF
+byte for byte. The model was not retrained.
+
+The model weights and these repackaged bundles are distributed under the
+Apache License, Version 2.0. This notice is informational, not an additional
+license condition. The separate browser runtime and fonts are not included
+in the Hugging Face model release.

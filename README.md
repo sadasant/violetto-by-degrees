@@ -2,7 +2,7 @@
 
 What is the only even prime number? Pick that question and your browser can generate Violetto’s answer before it has the whole model. Ask how many letters are in OX and the same weights answer again. Ask how many days there are in a week and you can watch another part arrive.
 
-This is a static, opt-in experiment with Paradigma’s [Limite-1B-Violetto](https://paradigma.inc/blog/limite-1b-violetto/). Nothing on the server generates an answer. The visitor decides at each step whether to download more. **First question: 221.6 MB of compressed weights**, plus the runtime. Opening the page requests neither. Use Wi-Fi and a recent browser with enough storage and memory. This packaging reduces transfer, not peak RAM: the runtime opens a **669,623,744-byte image** even at the first stop.
+This is a static, opt-in experiment with Paradigma’s [Limite-1B-Violetto](https://paradigma.inc/blog/limite-1b-violetto/). Nothing on the server generates an answer. The visitor decides at each step whether to download more. **First question: 221.6 MB of compressed weights**, plus the runtime. Opening the page requests neither. Allow **another 670 MB of site storage** for one temporary model file, even at the first degree. The assembly worker exits before inference opens that file, so its full image need not stay resident alongside the model. This still needs substantial RAM.
 
 ## From a clone to your first question
 
@@ -15,7 +15,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory site
 
 Visit `http://localhost:8000` on that computer and choose a question. To visit from a phone, serve **`site/` over HTTPS** and open the link directly in Safari or Chrome. Ordinary HTTP on a LAN IP does not provide the required browser APIs. There is no account, application server, API key, WebGPU requirement or cross-origin isolation requirement.
 
-Preparation downloads the [pinned Q4_K_M GGUF](https://huggingface.co/mradermacher/limite-1b-violetto-GGUF/tree/aadad2620806b669ea81ac50f67749aacaed6d04) and pinned wllama 4.0.0 runtime. Allow about 1.4 GB of disk space. SHA-256 checks cover the model and executable assets. To reuse an existing model, pass `--model /path/to/full.gguf`. Only the maintainer runs preparation. Visitors receive static files, not Python or the source GGUF. To stage a future Pages release, use the **contents of `site/`** as the Pages artifact; asset paths are relative to the page, including on a repository subpath. No release or shared hosting is configured here.
+Preparation installs only the SHA-256-checked wllama 4.0.0 runtime. Serve `site/`, including the published `bank/index.json`. You do not need the source GGUF, local `.bin` files or a Hugging Face token. The quarry fetches missing weight bundles from the [pinned public Hugging Face release](https://huggingface.co/sadasat/violetto-by-degrees/tree/fd75a6d573e8326ffceb908154518d32f655ea6e) only after a visitor chooses a download. Each file must match the index’s size and SHA-256 before it is saved. Returning visitors reuse their completed downloads on the same site and path.
 
 ## What arrives
 
@@ -30,21 +30,30 @@ Preparation downloads the [pinned Q4_K_M GGUF](https://huggingface.co/mradermach
 
 Those counts exclude the index, UI, trace data, runtime and HTTP overhead. Compression libraries can vary; the page uses actual bundle sizes. The original research count of 221,587,642 included a 2,514-byte per-question manifest. The demo groups the **same 1,943 disjoint packs** into fewer requests without moving any pack across a degree boundary. There is no filler. Missing ranges of the original GGUF image are zeroed. Grouping happens after the empirically selected weights are known, not by dividing the model into equal instalments.
 
-The first degree also has a menu of 20 tested questions. Returning to an earlier question enables *its original mask* even when later bundles are on disk: adding weights can change greedy output. Completed bundles survive pause or refresh in Cache Storage, subject to browser eviction. The current open tab can answer a second starter question with the network disconnected. This is not an offline-installable PWA. Conversation history is in memory; each inference starts a new prompt. Hosts see file requests, so their logs can reveal the degree chosen.
+The first degree supports the even-prime question and 20 other tested questions. Returning to an earlier question enables *its original mask* even when later bundles are on disk: adding weights can change greedy output. Completed bundles survive pause or refresh in Cache Storage, subject to browser eviction. The current open tab can answer a second starter question with the network disconnected. This is not an offline-installable PWA. Each inference starts a new prompt. No prompt or generated text is sent to Hugging Face. The Hub and its CDN receive ordinary file requests (including the visitor’s IP and the requested bundle), which can reveal the download degree. Weight downloads omit credentials and the page referrer.
 
-## The storm and the measurements
+One tab at a time holds the working GGUF in the origin-private file system (OPFS). A Web Lock protects it until the model exits. A new degree replaces it; pausing a download or reopening after an interruption discards the unfinished image, not the verified bundles. Without writable private files or enough quota, the loader stops rather than retrying with a full in-memory copy. **Field notes → Last run on this device** stores just the most recent degree, phase and outcome in local storage. A reload or closed tab can leave the same mark as a crash. No diagnostic is sent anywhere.
 
-The pier is a scene, not a plot. Two masked breaker plates move independently of the posts and boards. Lightning gradually reveals an elemental in the clouds: first the bright forks, then the darker body. Its reveal comes from verified weight-file bytes in Cache Storage divided by the size of the complete bank. Waiting, asking a cached question or playing the waves cannot advance it. Reduced-motion mode starts with the water and light held still; the download still works.
+## The byte quarry
+
+The site root and `quarry.html` open the same tutorial. Start on an empty field, choose one of three math questions, and watch the verified packs rise. A saved question costs no new weights. Degree VI opens free input.
+
+For a high-latency dev preview, run `python3 tools/preview.py` instead of `http.server` (requires Bun; `PORT` defaults to 8000). The first HTML response includes the quarry code, styles, font, ground drawing, weight index and question list. Browsers can request it compressed and revalidate it on reload. The runtime and model weights still wait for a question; production uses the original static files.
+
+The geometry measures **compressed weight bytes, not activations**. Packs in first source-offset order are split near half the cumulative byte size. The top divisions form two banks along an aisle; each bank is recursively cut on its longest axis. Every cuboid has a permanent position and a volume of one scene unit³ per 50,000 bytes. Only placement and pencil marks are illustrative. Stones rise as new packs are verified and saved after you choose a download. Reloading restores saved stones in place without replaying the rise. Without WebGL2 the tutorial and numeric ledger still work.
 
 Generation runs greedy on single-thread CPU/WASM with the complete 151,680-token vocabulary. A short question supplies the opening of an empty answer box; the worked example supplies only `Solution: ` after the closed thinking block. For menu questions the browser hashes its prompt IDs, output IDs and generated text and checks the natural stop. A mismatch is labeled; the visitor always sees the local generation. No target token or activation trace goes into inference.
 
-The reference measurements live in `site/traces/`. The pier does not request them. For each output token including EOS we captured the `ffn_swiglu` tensor at the preceding input position on the matching physical slice. Each of 48 layers has 26 groups of 128 channels. A sample is `round(255 × sqrt(sum(group activation²) / sum(layer activation²)))`, zero for an all-zero layer. Group IDs describe pack order within each layer, not the same neurons across layers. These are not live activations or a claim of necessity.
+**Survey contours** appear only after an exact match. For each token, wider silver bands on a feed-forward stone mean its channel group held a larger share of that layer’s squared activation in a native recording. Bands travel in opposite directions for gains and losses; the motion and spacing of the lines are illustrative, not timing or connections between groups. The fixed silver rim marks packs introduced at the question’s degree, even if they were already on disk. A saved question keeps its original mask. Later-degree stones stay unmarked.
+
+All 25 menu questions have recordings. Only the matching file is requested, after generation, so the site host can infer which menu question was asked from that filename. Replay it without running the model again, or start the next question immediately. An unavailable recording never hides an answer. Free questions have no reference contours and request no recording.
 
 ## Inspect or reproduce a measurement
 
-`recipe/ranges.json.gz` maps every pack to `[offset, rows, stride, width]` records in the source GGUF. `stages.json` adds only new pack IDs at each degree. `tools/inspect.py` independently scatters the delivered bundle contents back into an image. To verify that the finish button really completes the original model:
+`recipe/ranges.json.gz` maps every pack to `[offset, rows, stride, width]` records in the source GGUF. `stages.json` adds only new pack IDs at each degree. To rebuild from the [pinned source GGUF](https://huggingface.co/mradermacher/limite-1b-violetto-GGUF/tree/aadad2620806b669ea81ac50f67749aacaed6d04) and independently reconstruct the full image, allow about 1.4 GB of disk space. If you have the GGUF, pass its path after `--rebuild-bank`. Rebuilt bundles stay in `build/bank/`: local gzip versions can produce different compressed bytes, and must not overwrite the site’s published index.
 
 ```sh
+python3 tools/prepare.py --rebuild-bank
 python3 tools/inspect.py 6
 # 580,349,877 compressed bytes; reconstructed SHA-256
 # 5be5ccafe0cbf21a0e0b4067d277ea99800c33288b5112718d9a53b99ec4ea64
@@ -62,7 +71,7 @@ build/trace "$LIB" build/starter.gguf build/cohorts.bin build/prime.json build/p
 cmp build/prime.u8 site/traces/oddprime.u8
 ```
 
-Reference trajectories are teacher-forced **only for this offline measurement**. Each binary frame has 48 × 26 unsigned bytes in layer-major order. Different numerical backends can produce slightly different activations even when every emitted token matches. The trace data and question digests are small enough to ship; the source GGUF, prepared bank and runtime stay out of git.
+The [reference recordings](site/traces/) are research data, not live browser activations. For each generated token including EOS, a frame records `ffn_swiglu` at the preceding position: 48 layers × 26 groups of 128 channels, in layer-major order. A byte is `round(255 × sqrt(sum(group activation²) / sum(layer activation²)))`, zero for an all-zero layer. It measures activity within a layer, not importance to the answer. Reference trajectories are teacher-forced **only for this offline measurement**. Different numerical backends can produce slightly different activations even when every emitted token matches. The source GGUF, weight bundles and runtime stay out of git.
 
 To repeat the browser acceptance check, serve the prepared site in one terminal. In another, use Node 22+ with `npm install --no-save --package-lock=false playwright@1.62.1`, `npx playwright install chromium`, then `node tools/browser-check.mjs http://localhost:8000`. `CHROME_BIN` can name an existing Chrome executable. This runs real inference: the twenty starter questions with the network disabled, the rest of the five-question route online, and the explicit final download. It rejects a generation mismatch or duplicate weight request.
 
@@ -74,4 +83,4 @@ We also tried [a thousand new questions](evidence/thousand-questions.csv). Three
 
 ### Credits
 
-Model: Paradigma. GGUF quantization: mradermacher. Weight distribution: [Apache 2.0](site/assets/MODEL-LICENSE). The browser backend is [wllama](https://github.com/ngxson/wllama), built on llama.cpp; see the [runtime notice](site/assets/WLLAMA-LICENSE). The notebook lettering uses Nothing You Could Do and Kalam Light under the SIL Open Font License; notices are in `site/assets/`. The storm plates were generated with Painter and composited in the browser. There is no prerecorded answer.
+Model: Paradigma. GGUF quantization: mradermacher. Weight distribution: [Apache 2.0](site/assets/MODEL-LICENSE); the [distribution notice](site/assets/MODEL-NOTICE) identifies the original revisions, technical report and packaging changes. The Hub release includes only model bundles, index and documentation. The browser backend is [wllama](https://github.com/ngxson/wllama), built on llama.cpp; see the separate [wllama](site/assets/WLLAMA-LICENSE) and [llama.cpp](site/assets/LLAMA-CPP-LICENSE) MIT notices. The quarry’s handwriting font, Nothing You Could Do, has its own [SIL Open Font License](site/assets/OFL-Nothing-You-Could-Do.txt). There is no prerecorded answer.

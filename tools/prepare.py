@@ -48,8 +48,7 @@ def encode(raw, segments):
         payload.extend(block)
     return gzip.compress(payload, compresslevel=6, mtime=0)
 
-def prepare(model):
-    runtime()
+def rebuild_bank(model):
     if not model.exists():
         model.parent.mkdir(exist_ok=True, parents=True)
         partial = model.with_suffix('.part'); print('Downloading pinned 670 MB GGUF…', flush=True)
@@ -58,7 +57,7 @@ def prepare(model):
         partial.replace(model)
     raw = model.read_bytes()
     if sha(raw) != MODEL_HASH: raise ValueError('Wrong source GGUF')
-    dest = ROOT/'site/bank'; dest.mkdir(exist_ok=True)
+    dest = ROOT/'build/bank'; dest.mkdir(parents=True, exist_ok=True)
     spans = json.loads(gzip.decompress((ROOT/'recipe/ranges.json.gz').read_bytes()))
     stages = json.loads((ROOT/'recipe/stages.json').read_text())
     groups = []; keys = [k for stage in stages for k in stage]
@@ -75,9 +74,13 @@ def prepare(model):
             if sum(map(len,parts)) >= 4_000_000: flush()
         if parts: flush()
         print('Prepared degree', stage+1, flush=True)
-    (dest/'index.json').write_text(json.dumps(dict(size=len(raw), groups=groups), separators=(',',':')))
+    order = sorted(spans, key=lambda k: min(r[0] for r in spans[k]))
+    (dest/'index.json').write_text(json.dumps(dict(size=len(raw), groups=groups, order=order), separators=(',',':')))
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--model', type=Path, default=ROOT/'build/full.gguf', help='Use an existing, hash-checked Q4_K_M file')
-    prepare(parser.parse_args().model)
+    parser.add_argument('--rebuild-bank', '--model', nargs='?', type=Path, const=ROOT/'build/full.gguf', metavar='GGUF',
+                        help='Also rebuild the bundles in build/bank from the hash-checked Q4_K_M file (default: build/full.gguf)')
+    args = parser.parse_args()
+    runtime()
+    if args.rebuild_bank is not None: rebuild_bank(args.rebuild_bank)

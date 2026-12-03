@@ -8,7 +8,7 @@ from pathlib import Path
 from prepare import ROOT, MODEL_HASH
 
 def reconstruct(degree):
-    bank = ROOT/'site/bank'
+    bank = ROOT/'build/bank'
     index = json.loads((bank/'index.json').read_text())
     image = bytearray(index['size']); total = 0
     for group in index['groups']:

@@ -1,5 +1,6 @@
 /build/
-/site/bank/
+/site/bank/*
+!/site/bank/index.json
 /site/runtime/
 /node_modules/
 __pycache__/
