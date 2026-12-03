@@ -1,0 +1,50 @@
+"""Check that the published index, questions, recordings and page copy still describe the same quarry."""
+import json
+import re
+from prepare import ROOT
+
+SITE = ROOT/'site'
+FRAME = 48*26  # One recorded byte per feed-forward layer and channel group.
+
+def check():
+    bank = json.loads((SITE/'bank/index.json').read_text())
+    stages = json.loads((ROOT/'recipe/stages.json').read_text())
+    questions = json.loads((SITE/'questions.json').read_text())
+    packs = {}
+    for group in bank['groups']:
+        if not re.fullmatch(r'[0-9a-f]{64}', group['hash']): raise ValueError('Bundle name is not a SHA-256')
+        if group['size'] != sum(size for _, size in group['members']): raise ValueError('Bundle size disagrees with its packs: '+group['hash'])
+        for key, _ in group['members']:
+            if key in packs: raise ValueError('Pack published twice: '+key)
+            packs[key] = group['stage']
+    # A pack that moved to another degree would change what an earlier question downloads.
+    if packs != {key: stage for stage, keys in enumerate(stages) for key in keys}: raise ValueError('Index and recipe disagree on which degree introduces a pack')
+    if sorted(bank['order']) != sorted(packs): raise ValueError('Pack order is not a permutation of the published packs')
+    cells = {tuple(map(int, m.groups())) for m in (re.fullmatch(r'f(\d+)-(\d+)', key) for key in packs) if m}
+    if cells != {(layer, group) for layer in range(48) for group in range(26)}: raise ValueError('Feed-forward packs do not match the recorded 48 × 26 groups')
+
+    ids = [q['id'] for q in questions]
+    if len(set(ids)) != len(ids): raise ValueError('Duplicate question id')
+    for q in questions:
+        if not 0 <= q['stage'] < len(stages)-1 or not re.fullmatch(r'[0-9a-f]{64}', q['digest']): raise ValueError('Invalid question: '+q['id'])
+    # The first menu is written into quarry.js; later degrees each offer their one question.
+    opening = re.search(r"for \(const id of \[([^\]]+)\]\)", (SITE/'quarry.js').read_text())
+    for name in re.findall(r"'([^']+)'", opening.group(1)):
+        if next((q['stage'] for q in questions if q['id'] == name), None) != 0: raise ValueError('Opening question is not a first-degree question: '+name)
+    if sorted({q['stage'] for q in questions}) != list(range(len(stages)-1)): raise ValueError('A degree has no question to offer')
+    traces = {path.stem: path.stat().st_size for path in (SITE/'traces').glob('*.u8')}
+    if sorted(traces) != sorted(ids): raise ValueError('Questions and recordings differ: '+', '.join(sorted(set(traces) ^ set(ids))))
+    for name, size in traces.items():
+        if not size or size % FRAME: raise ValueError('Recording is not whole frames: '+name)
+
+    # The visitor decides from these numbers; the page states them in prose.
+    notes = ' '.join((SITE/'index.html').read_text().split())
+    total = sum(group['size'] for group in bank['groups'])
+    for claim in (f'There are {len(packs):,} in the full quarry', f'The full bank is {total/1e6:.1f} MB',
+                  f'Allow another {bank["size"]/1e6:.0f} MB of site storage',
+                  f'The first degree offers {sum(q["stage"] == 0 for q in questions)} tested questions'):
+        if claim not in notes: raise ValueError('Field notes no longer say: '+claim)
+    print(f'{len(packs):,} packs in {len(bank["groups"])} bundles, {total:,} bytes; {len(questions)} questions with recordings')
+
+if __name__ == '__main__':
+    check()

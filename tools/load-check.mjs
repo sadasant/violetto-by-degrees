@@ -1,0 +1,100 @@
+// First-visit check against a running static site or bundled preview. Requests no weights.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const url = process.argv[2] || 'http://localhost:8000';
+// Decoded bytes of everything the static entry requests, and the compressed bundled document.
+// Raise a budget only on purpose: every byte here arrives before the first question.
+const staticBudget = 150_000,
+  bundledBudget = 64_000;
+const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+async function visit(prepare) {
+  const context = await browser.newContext();
+  const page = await context.newPage(),
+    requests = [],
+    problems = [];
+  page.on('request', (r) => requests.push(r.url()));
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+  await prepare?.(context, page);
+  await page.goto(url);
+  await page.locator('#choices button').first().waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.deepEqual(problems, []);
+  assert(
+    !requests.some((u) => /huggingface\.co|\/(runtime|traces)\/|\.bin$/.test(u)),
+    'Opening the page must not request weights, the runtime or a recording',
+  );
+  return { context, page, requests };
+}
+try {
+  const { context, page, requests } = await visit();
+  assert.equal(await page.locator('#choices button').count(), 3);
+  assert.equal(await page.locator('#count').innerText(), '0 stones');
+  const load = await page.evaluate(() => {
+    const [document] = performance.getEntriesByType('navigation');
+    const resources = performance.getEntriesByType('resource');
+    return {
+      compressed: document.encodedBodySize,
+      bytes: resources.reduce((n, r) => n + r.decodedBodySize, document.decodedBodySize),
+      // A module or catalog found only by running code costs the visitor another round trip.
+      late: resources
+        .filter((r) => ['script', 'fetch', 'xmlhttprequest'].includes(r.initiatorType))
+        .map((r) => r.name),
+    };
+  });
+  const bundled = (await page.locator('#quarry-catalog').count()) === 1;
+  if (bundled) {
+    assert.deepEqual(requests, [page.url()], 'The bundled entry is one request');
+    assert(
+      load.compressed <= bundledBudget,
+      `Bundled entry is ${load.compressed} bytes compressed`,
+    );
+  } else {
+    assert.deepEqual(load.late, [], 'Preload every module and catalog from index.html');
+    assert(load.bytes <= staticBudget, `Static entry requests ${load.bytes} bytes`);
+  }
+  await context.close();
+
+  // Without WebGL2 the questions and the ledger still arrive.
+  const plain = await visit((context) =>
+    context.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    }),
+  );
+  await plain.page.locator('#render-note').waitFor({ state: bundled ? 'hidden' : 'visible' });
+  assert.equal(await plain.page.locator('#choices button').count(), 3);
+  await plain.context.close();
+
+  // Saved bundles restore their stones and questions, with or without a last-run record.
+  // Empty stand-ins are enough: nothing reads a bundle until a question is asked.
+  for (const record of [true, false]) {
+    const back = await visit(async (_, page) => {
+      await page.goto(url);
+      await page.evaluate(async (record) => {
+        const bank = await (await fetch('./bank/index.json')).json();
+        const cache = await caches.open(
+          `violetto-degrees-v1:${new URL('.', location.href).pathname}`,
+        );
+        for (const g of bank.groups.filter((g) => g.stage === 0))
+          await cache.put(`./bank/${g.hash}.bin`, new Response(''));
+        if (record) localStorage.setItem('violetto-quarry:last-run', 'Completed · Degree I');
+      }, record);
+    });
+    await back.page.getByText('331 stones', { exact: true }).waitFor();
+    assert.equal(await back.page.locator('#choices button').count(), 1);
+    assert.equal(
+      await back.page.locator('#instruction').innerText(),
+      'Next degree · II · The calendar',
+    );
+    assert.equal(await back.page.locator('#shelf-open').isVisible(), true);
+    await back.context.close();
+  }
+  console.log(
+    bundled
+      ? `Bundled entry: one request, ${load.compressed} bytes compressed`
+      : `Static entry: ${requests.length} requests, ${load.bytes} bytes, all found from the document`,
+  );
+} finally {
+  await browser.close();
+}
