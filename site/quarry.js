@@ -117,6 +117,50 @@ function caption(folio, title, line) {
   $('title').textContent = title;
   $('line').textContent = line;
 }
+// The digest checks the answer as generated. For reading, drop TeX delimiters and spell
+// out the few commands Violetto writes; anything else stays as written.
+const symbols = {
+  times: '×',
+  cdot: '·',
+  div: '÷',
+  pm: '±',
+  leq: '≤',
+  geq: '≥',
+  neq: '≠',
+  approx: '≈',
+};
+function readable(text) {
+  let s = text,
+    before;
+  do {
+    before = s;
+    s = s
+      .replace(/\\(?:boxed|text|textbf|mathrm|mathbf)\{([^{}]*)\}/g, '$1')
+      .replace(/\\[dt]?frac\{([\w.]+)\}\{([\w.]+)\}/g, '$1/$2');
+  } while (s !== before);
+  return s
+    .replace(/\\[()[\]]/g, '')
+    .replace(/\\([a-z]+)(?![a-zA-Z])/g, (command, name) => symbols[name] ?? command)
+    .replace(/\\([%$#&])/g, '$1')
+    .replace(/\\[,;:! ]/g, ' ')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+function boxed(text) {
+  const start = text.lastIndexOf('\\boxed{');
+  for (let i = start + 6, depth = 0; start >= 0 && i < text.length; i++) {
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}' && !--depth) return readable(text.slice(start + 7, i));
+  }
+  return null;
+}
+const answer = $('answer');
+const fade = () =>
+  answer.classList.toggle('more', answer.scrollHeight - answer.scrollTop - answer.clientHeight > 2);
+answer.addEventListener('scroll', fade, { passive: true });
+new ResizeObserver(fade).observe(answer);
+
 function resumeCaption() {
   if (!missing(5).length)
     caption(
@@ -277,15 +321,22 @@ async function run(q) {
     $('pause').hidden = false;
     const { c, exact } = await generate(slice.model, q, controller.signal);
     const short = !q.worked && c.text.match(/^([^}]+)\}\\\)\.?$/)?.[1];
+    // A worked answer boxes its result last; lift it into the title so it is never below the fold.
+    const result = !short && boxed(c.text);
     caption(
       'Violetto has answered your call.',
-      short || (q.id === 'free' ? 'Your answer.' : 'A worked answer.'),
+      short ||
+        (result && result.length <= 24
+          ? result
+          : q.id === 'free'
+            ? 'Your answer.'
+            : 'A worked answer.'),
       q.q,
     );
     if (!short) {
-      $('answer').textContent = c.text;
-      $('answer').hidden = false;
-      $('answer').scrollTop = 0;
+      answer.textContent = readable(c.text);
+      answer.hidden = false;
+      answer.scrollTop = 0;
     }
     $('status').textContent =
       q.digest && !exact

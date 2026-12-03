@@ -271,12 +271,16 @@ footer {
   color: #f5f1e5;
 }
 #answer {
-  margin: 0 0 6px;
-  max-height: 22vh;
+  margin: 0 0 16px;
+  max-height: min(40vh, 16em);
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 19px;
+}
+#answer.more {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 2.6em), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 2.6em), transparent);
 }
 #shelf-open {
   text-align: left;
@@ -364,6 +368,10 @@ dialog .close {
   }
   .label {
     margin-bottom: 1px;
+  }
+  #answer {
+    max-height: min(30vh, 13em);
+    font-size: 17px;
   }
   main {
     margin-top: 10vh;
