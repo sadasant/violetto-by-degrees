@@ -111,6 +111,9 @@ try {
   assert.match(await page.locator('#answer').innerText(), /5/);
   assert.equal(await survey.isVisible(), false);
   assert.deepEqual(recordings(), beforeFree, 'Free answers have no recorded activity');
+  // This answer splits a multi-byte character across two tokens. Free input must still finish.
+  await page.locator('#prompt').fill('A train leaves at 3 pm and arrives at 7 pm. How long is the trip?');
+  await ask('#free button');
   // A smaller question must reopen its exact mask even after the complete bank was cached.
   const beforeReplay = weights();
   await page.locator('#shelf-open').click();

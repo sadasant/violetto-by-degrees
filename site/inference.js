@@ -128,16 +128,26 @@ export async function generate(model, q, signal) {
     limit = q.worked ? 384 : 16;
   if (input.length + limit > 1024)
     throw Error('Please shorten the question to fit the model context.');
-  const r = await model.createCompletion({
-    prompt,
-    max_tokens: limit,
-    temperature: 0,
-    seed: 42,
-    n_probs: 1,
-    logprobs: 1,
-    cache_prompt: false,
-    abortSignal: signal,
-  });
+  let r;
+  try {
+    r = await model.createCompletion({
+      prompt,
+      max_tokens: limit,
+      temperature: 0,
+      seed: 42,
+      // Token IDs only check a menu answer against its reference. A free answer can split
+      // a multi-byte character across tokens, which the runtime cannot report token by token.
+      ...(q.digest && { n_probs: 1, logprobs: 1 }),
+      cache_prompt: false,
+      abortSignal: signal,
+    });
+  } catch (error) {
+    if (signal.aborted) throw Error('Generation stopped. Your weights are still saved.');
+    console.warn('Generation failed:', error);
+    throw Error(
+      'Violetto could not finish this answer. Your weights are still saved; try another wording.',
+    );
+  }
   if (signal.aborted) throw Error('Generation stopped. Your weights are still saved.');
   const c = r.choices[0],
     ids = (c.logprobs?.content || []).map((t) => t.id);
