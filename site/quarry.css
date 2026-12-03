@@ -129,6 +129,9 @@ a {
     color: white;
     text-decoration-color: currentColor;
   }
+  .choice:hover span {
+    text-decoration-color: currentColor;
+  }
 }
 button:focus-visible,
 textarea:focus-visible,
@@ -241,6 +244,12 @@ body:has(#survey:not([hidden]))::before {
   align-items: baseline;
   gap: 0.7em;
   padding: 7px 1px;
+  text-decoration: none;
+}
+.choice span {
+  text-decoration: underline;
+  text-decoration-color: var(--pencil);
+  text-decoration-thickness: 1px;
 }
 .choice small {
   margin-left: auto;

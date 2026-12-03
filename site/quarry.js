@@ -66,7 +66,9 @@ function choice(parent, q, cost) {
   const b = document.createElement('button');
   b.className = 'choice';
   b.dataset.question = q.id;
-  b.append(q.q || 'Finish downloading Violetto');
+  const text = document.createElement('span'); // Underline the question, not its cost.
+  text.textContent = q.q || 'Finish downloading Violetto';
+  b.append(text);
   if (cost) {
     const s = document.createElement('small');
     s.textContent = cost;
