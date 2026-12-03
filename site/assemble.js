@@ -1,18 +1,44 @@
+const bank =
+  'https://huggingface.co/sadasat/violetto-by-degrees/resolve/fd75a6d573e8326ffceb908154518d32f655ea6e/bank/';
+
 // A new worker (and a zero-filled image) for each distinct mask. Never decode a cached superset.
-self.onmessage = async ({ data: { groups, size, cacheName, consent } }) => {
+self.onmessage = async ({ data: { groups, size, cacheName, consent, imageName } }) => {
+  const stop = new AbortController();
+  self.onmessage = ({ data }) => {
+    if (data.pause) stop.abort();
+  };
+  let io;
   try {
+    const dir = await navigator.storage.getDirectory();
+    const handle = await dir.getFileHandle(imageName, { create: true });
+    if (!handle.createSyncAccessHandle)
+      throw Error(
+        'This browser cannot write the temporary model file. Try a recent browser with site storage enabled.',
+      );
+    io = await handle.createSyncAccessHandle();
+    io.truncate(size); // Ask for the working space before downloading weights.
+    stop.signal.throwIfAborted();
+    postMessage({
+      phase: consent.length ? 'Downloading and unpacking' : 'Unpacking saved weights',
+    });
     const cache = await caches.open(cacheName),
       image = new Uint8Array(size);
     let next = 0;
     async function copyGroup() {
       while (next < groups.length) {
+        stop.signal.throwIfAborted();
         const g = groups[next++],
-          url = `./bank/${g.hash}.bin`;
-        let response = await cache.match(url);
+          cacheKey = `./bank/${g.hash}.bin`;
+        let response = await cache.match(cacheKey);
         if (!response) {
           if (!consent.includes(g.hash))
             throw Error('A saved part was evicted. Pick the question again to see its new cost.');
-          response = await fetch(url, { cache: 'no-store' });
+          response = await fetch(`${bank}${g.hash}.bin`, {
+            cache: 'no-store',
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+            signal: stop.signal,
+          });
           if (!response.ok)
             throw Error(`Download returned ${response.status}. Pick the question again to resume.`);
           const bytes = await response.arrayBuffer();
@@ -22,13 +48,15 @@ self.onmessage = async ({ data: { groups, size, cacheName, consent } }) => {
           ).join('');
           if (hash !== g.hash || bytes.byteLength !== g.size)
             throw Error('A weight file was incomplete. Please retry.');
+          stop.signal.throwIfAborted();
           response = new Response(bytes);
-          await cache.put(url, response.clone());
+          await cache.put(cacheKey, response.clone());
         }
         postMessage({ saved: g.hash });
         const blob = await response.blob();
         let pos = 0;
         for (const [, length] of g.members) {
+          stop.signal.throwIfAborted();
           const stream = blob
             .slice(pos, pos + length)
             .stream()
@@ -54,9 +82,29 @@ self.onmessage = async ({ data: { groups, size, cacheName, consent } }) => {
         }
       }
     }
-    await Promise.all([copyGroup(), copyGroup(), copyGroup()]);
-    postMessage({ file: new File([image], 'violetto.gguf') });
+    // A Cache.put already handed to the browser cannot be aborted. Drain all three
+    // writers before the UI refreshes its cache listing or quotes a resume cost.
+    await Promise.all(
+      [copyGroup(), copyGroup(), copyGroup()].map((p) =>
+        p.catch((e) => {
+          if (!stop.signal.aborted) stop.abort(e);
+        }),
+      ),
+    );
+    stop.signal.throwIfAborted();
+    postMessage({ phase: 'Writing the model file' });
+    const block = 4 * 1024 * 1024;
+    for (let off = 0; off < size; off += block) {
+      const chunk = image.subarray(off, off + block);
+      if (io.write(chunk, { at: off }) !== chunk.length)
+        throw Error('Could not finish the model file. Check free site storage and try again.');
+    }
+    io.flush();
+    io.close();
+    io = null;
+    postMessage({ ready: true });
   } catch (e) {
-    postMessage({ error: e.message || String(e) });
+    io?.close();
+    postMessage({ error: e.message || String(e), name: e.name });
   }
 };

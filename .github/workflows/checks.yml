@@ -1,0 +1,45 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  first-visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - name: Data and syntax
+        run: |
+          python3 tools/data-check.py
+          python3 -m py_compile tools/*.py
+          # Each tool must start on the runner's Python: a file named like a standard module once broke them.
+          for tool in prepare reconstruct; do python3 "tools/$tool.py" --help > /dev/null; done
+          for file in site/assemble.js tools/*.mjs; do node --check "$file"; done
+      - name: Install Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright@1.62.1
+          npx playwright install --with-deps --only-shell chromium
+      # No weights, runtime or recordings: what a visitor's browser does before the first question.
+      - name: First visit, static and bundled
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory site &
+          PORT=8001 python3 tools/preview.py &
+          for port in 8000 8001; do
+            curl -sSf --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null "http://127.0.0.1:$port/"
+          done
+          node tools/load-check.mjs http://localhost:8000/quarry.html static
+          node tools/load-check.mjs http://localhost:8001/quarry.html bundled
