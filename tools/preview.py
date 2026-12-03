@@ -33,6 +33,8 @@ def quarry_page(versions):
     html = (SITE / 'index.html').read_text()
     html = re.sub(r'<link rel="preload" href="\./assets/NothingYouCouldDo\.woff2"[^>]*>',
                   '<link rel="icon" href="data:,">', html)
+    # The static entry preloads its modules and catalogs; this document already contains them.
+    html = re.sub(r'\s*<link rel="(?:module)?preload"[^>]*>', '', html)
     css = f'/* {(SITE / FONT_LICENSE).read_text()} */\n' + (SITE / 'quarry.css').read_text()
     for path, mime in ART.items():
         data = base64.b64encode((SITE / path).read_bytes()).decode('ascii')
