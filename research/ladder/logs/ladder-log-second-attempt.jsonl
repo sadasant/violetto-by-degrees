@@ -1,0 +1,53 @@
+{"event": "rung", "k": 0, "targets": ["d-0864"], "n": 1, "lam": 300, "steps": 320, "finish": "prune", "t": 14}
+{"event": "step", "step": 10, "hinge": 0.99, "noisy_margin": -0.91, "expected_mb": 444.2, "open": 1344, "binary_mb": 475.0, "binary_margin": 2.13, "k": 0, "t": 31}
+{"event": "step", "step": 20, "hinge": 1.082, "noisy_margin": -1.08, "expected_mb": 428.8, "open": 1120, "binary_mb": 403.0, "binary_margin": 1.92, "k": 0, "t": 45}
+{"event": "step", "step": 30, "hinge": 5.825, "noisy_margin": -3.31, "expected_mb": 401.2, "open": 831, "binary_mb": 311.6, "binary_margin": 2.88, "k": 0, "t": 59}
+{"event": "step", "step": 40, "hinge": 0.0, "noisy_margin": 0.31, "expected_mb": 360.6, "open": 616, "binary_mb": 237.3, "binary_margin": 1.07, "k": 0, "t": 73}
+{"event": "step", "step": 50, "hinge": 7.424, "noisy_margin": -3.25, "expected_mb": 315.8, "open": 478, "binary_mb": 187.3, "binary_margin": 0.62, "k": 0, "t": 88}
+{"event": "step", "step": 60, "hinge": 0.637, "noisy_margin": -0.43, "expected_mb": 279.8, "open": 410, "binary_mb": 166.3, "binary_margin": 0.49, "k": 0, "t": 103}
+{"event": "step", "step": 70, "hinge": 1.099, "noisy_margin": -0.74, "expected_mb": 246.5, "open": 354, "binary_mb": 148.6, "binary_margin": -0.1, "k": 0, "t": 117}
+{"event": "step", "step": 80, "hinge": 9.986, "noisy_margin": -3.95, "expected_mb": 217.9, "open": 330, "binary_mb": 136.0, "binary_margin": -0.99, "k": 0, "t": 132}
+{"event": "step", "step": 90, "hinge": 15.587, "noisy_margin": -8.02, "expected_mb": 194.8, "open": 287, "binary_mb": 120.3, "binary_margin": -1.07, "k": 0, "t": 147}
+{"event": "step", "step": 100, "hinge": 4.734, "noisy_margin": -2.05, "expected_mb": 176.6, "open": 266, "binary_mb": 110.5, "binary_margin": -0.6, "k": 0, "t": 161}
+{"event": "step", "step": 110, "hinge": 9.476, "noisy_margin": -3.99, "expected_mb": 161.0, "open": 240, "binary_mb": 99.5, "binary_margin": -1.12, "k": 0, "t": 176}
+{"event": "step", "step": 120, "hinge": 5.992, "noisy_margin": -1.84, "expected_mb": 147.5, "open": 235, "binary_mb": 94.2, "binary_margin": -0.54, "k": 0, "t": 191}
+{"event": "step", "step": 130, "hinge": 8.042, "noisy_margin": -4.29, "expected_mb": 135.0, "open": 224, "binary_mb": 91.1, "binary_margin": -0.51, "k": 0, "t": 205}
+{"event": "step", "step": 140, "hinge": 7.657, "noisy_margin": -2.4, "expected_mb": 123.8, "open": 210, "binary_mb": 83.3, "binary_margin": -1.88, "k": 0, "t": 220}
+{"event": "step", "step": 150, "hinge": 6.372, "noisy_margin": -2.24, "expected_mb": 114.9, "open": 205, "binary_mb": 83.8, "binary_margin": -1.72, "k": 0, "t": 235}
+{"event": "step", "step": 160, "hinge": 7.682, "noisy_margin": -2.48, "expected_mb": 108.4, "open": 197, "binary_mb": 79.7, "binary_margin": -2.08, "k": 0, "t": 250}
+{"event": "step", "step": 170, "hinge": 12.719, "noisy_margin": -3.73, "expected_mb": 102.3, "open": 187, "binary_mb": 76.9, "binary_margin": -0.38, "k": 0, "t": 265}
+{"event": "step", "step": 180, "hinge": 5.663, "noisy_margin": -2.45, "expected_mb": 98.4, "open": 183, "binary_mb": 77.7, "binary_margin": -0.29, "k": 0, "t": 280}
+{"event": "step", "step": 190, "hinge": 8.677, "noisy_margin": -4.14, "expected_mb": 95.1, "open": 182, "binary_mb": 77.3, "binary_margin": -0.33, "k": 0, "t": 296}
+{"event": "step", "step": 200, "hinge": 5.741, "noisy_margin": -1.72, "expected_mb": 91.6, "open": 175, "binary_mb": 75.3, "binary_margin": -0.37, "k": 0, "t": 311}
+{"event": "step", "step": 210, "hinge": 6.394, "noisy_margin": -2.5, "expected_mb": 87.8, "open": 161, "binary_mb": 71.5, "binary_margin": -0.25, "k": 0, "t": 325}
+{"event": "step", "step": 220, "hinge": 5.184, "noisy_margin": -1.3, "expected_mb": 83.6, "open": 153, "binary_mb": 69.3, "binary_margin": -0.17, "k": 0, "t": 341}
+{"event": "step", "step": 230, "hinge": 4.956, "noisy_margin": -1.58, "expected_mb": 79.8, "open": 148, "binary_mb": 66.1, "binary_margin": -0.08, "k": 0, "t": 356}
+{"event": "step", "step": 240, "hinge": 5.44, "noisy_margin": -1.4, "expected_mb": 76.6, "open": 137, "binary_mb": 63.1, "binary_margin": -0.14, "k": 0, "t": 371}
+{"event": "step", "step": 250, "hinge": 5.301, "noisy_margin": -1.36, "expected_mb": 73.5, "open": 129, "binary_mb": 61.0, "binary_margin": -0.07, "k": 0, "t": 385}
+{"event": "step", "step": 260, "hinge": 5.87, "noisy_margin": -1.56, "expected_mb": 70.6, "open": 129, "binary_mb": 60.9, "binary_margin": -0.04, "k": 0, "t": 400}
+{"event": "step", "step": 270, "hinge": 5.744, "noisy_margin": -1.6, "expected_mb": 68.7, "open": 128, "binary_mb": 60.7, "binary_margin": -0.05, "k": 0, "t": 415}
+{"event": "step", "step": 280, "hinge": 5.733, "noisy_margin": -1.77, "expected_mb": 67.1, "open": 123, "binary_mb": 57.3, "binary_margin": -0.26, "k": 0, "t": 430}
+{"event": "step", "step": 290, "hinge": 5.192, "noisy_margin": -1.32, "expected_mb": 65.8, "open": 117, "binary_mb": 55.6, "binary_margin": -0.23, "k": 0, "t": 445}
+{"event": "step", "step": 300, "hinge": 6.063, "noisy_margin": -2.16, "expected_mb": 64.6, "open": 114, "binary_mb": 54.7, "binary_margin": -0.13, "k": 0, "t": 461}
+{"event": "step", "step": 310, "hinge": 5.394, "noisy_margin": -1.4, "expected_mb": 63.9, "open": 111, "binary_mb": 53.9, "binary_margin": -0.21, "k": 0, "t": 476}
+{"event": "step", "step": 320, "hinge": 5.21, "noisy_margin": -1.33, "expected_mb": 63.3, "open": 110, "binary_mb": 53.6, "binary_margin": -0.21, "k": 0, "t": 492}
+{"event": "repaired", "added": 292, "mb": 170.06, "trials": 74, "k": 0, "t": 624}
+{"event": "removed", "n": 1, "left": 415, "mb": 169.8, "trials": 8, "grads": 1, "k": 0, "t": 629}
+{"event": "removed", "n": 1, "left": 414, "mb": 169.5, "trials": 11, "grads": 2, "k": 0, "t": 631}
+{"event": "removed", "n": 2, "left": 412, "mb": 168.89, "trials": 12, "grads": 3, "k": 0, "t": 633}
+{"event": "removed", "n": 4, "left": 408, "mb": 167.79, "trials": 13, "grads": 4, "k": 0, "t": 635}
+{"event": "removed", "n": 3, "left": 405, "mb": 166.88, "trials": 15, "grads": 5, "k": 0, "t": 637}
+{"event": "removed", "n": 5, "left": 400, "mb": 165.39, "trials": 16, "grads": 6, "k": 0, "t": 638}
+{"event": "removed", "n": 1, "left": 399, "mb": 165.13, "trials": 20, "grads": 7, "k": 0, "t": 641}
+{"event": "removed", "n": 2, "left": 397, "mb": 164.57, "trials": 21, "grads": 8, "k": 0, "t": 643}
+{"event": "removed", "n": 2, "left": 395, "mb": 163.95, "trials": 23, "grads": 9, "k": 0, "t": 645}
+{"event": "removed", "n": 1, "left": 394, "mb": 163.65, "trials": 26, "grads": 10, "k": 0, "t": 647}
+{"event": "removed", "n": 2, "left": 392, "mb": 163.08, "trials": 27, "grads": 11, "k": 0, "t": 649}
+{"event": "removed", "n": 1, "left": 391, "mb": 162.82, "trials": 31, "grads": 12, "k": 0, "t": 652}
+{"event": "removed", "n": 2, "left": 389, "mb": 162.25, "trials": 32, "grads": 13, "k": 0, "t": 654}
+{"event": "removed", "n": 1, "left": 388, "mb": 161.95, "trials": 35, "grads": 14, "k": 0, "t": 657}
+{"event": "removed", "n": 2, "left": 386, "mb": 161.38, "trials": 36, "grads": 15, "k": 0, "t": 659}
+{"event": "removed", "n": 1, "left": 385, "mb": 161.12, "trials": 40, "grads": 16, "k": 0, "t": 662}
+{"event": "removed", "n": 2, "left": 383, "mb": 160.59, "trials": 41, "grads": 17, "k": 0, "t": 664}
+{"event": "removed", "n": 4, "left": 379, "mb": 159.46, "trials": 42, "grads": 18, "k": 0, "t": 665}
+{"event": "removed", "n": 7, "left": 372, "mb": 155.54, "trials": 43, "grads": 19, "k": 0, "t": 667}

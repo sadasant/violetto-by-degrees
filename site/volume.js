@@ -4,7 +4,10 @@ function layout(bank) {
   const parts = new Map(
     bank.groups.flatMap((g, bundle) => g.members.map(([id, size]) => [id, { id, size, bundle }])),
   );
-  const packs = bank.order.map((id) => parts.get(id)),
+  // A vocabulary slab arrives a page of rows at a time, so no bundle holds one whole. The five
+  // slabs share the pages' bytes.
+  const paged = [...parts.values()].reduce((n, p) => n + (/^t\d+$/.test(p.id) ? p.size : 0), 0);
+  const packs = bank.order.map((id) => parts.get(id) ?? { id, size: paged / 5, bundle: -1 }),
     prefix = [0];
   for (const p of packs) prefix.push(prefix.at(-1) + p.size);
   function half(l, r) {
@@ -179,7 +182,7 @@ const fragment = `#version 300 es
 precision highp float;
 in vec2 local,uv; in float pigment,tone,distanceInk;
 flat in vec3 marks,role;
-uniform sampler2D plate; uniform float nib,pass,degree,fresh,picking,rows[64]; uniform int rowCount;
+uniform sampler2D plate,strata; uniform float nib,pass,degree,fresh,picking,rows[64]; uniform int rowCount;
 uniform vec4 calm; out vec4 color;
 float hash(vec2 p){
   vec3 v=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
@@ -227,6 +230,8 @@ void main(){
   if(picking==0.&&(rowCount>0||degree>=0.)&&role.x==0.&&max(marks.x,marks.y)<=0.&&marks.z!=degree)s*=.5;
   if(marks.z==degree)s=max(s,lip*rim*(.58+.27*distanceInk));
   if(role.xy==vec2(1.)){
+    // A slab is solid only at the heights of the pages of rows that are here.
+    if(texture(strata,vec2(local.y*592.5/593.,.5)).r<.5)s=s*.2+lip*.05*distanceInk;
     // A token's row lies at one height in each vocabulary slab: fine lines for the rows this
     // answer has used, a heavier one for the token just written.
     float w=max(fwidth(local.y),.000001);
@@ -288,7 +293,7 @@ function renderer(canvas, packs, touch, bank) {
           i,
           tint: noise(i),
           slab: /^e\d+$/.test(p.id),
-          stage: bank.groups[p.bundle].stage,
+          stage: bank.groups[p.bundle]?.stage ?? 0,
           cell: group ? Number(group[1]) * 26 + Number(group[2]) : -1,
         };
       })
@@ -338,6 +343,20 @@ function renderer(canvas, packs, touch, bank) {
     quiet = gl.getUniformLocation(stone, 'calm'),
     time = gl.getUniformLocation(stone, 'now');
   gl.useProgram(stone);
+  // Which of the 593 pages of vocabulary rows are here, one texel each. All of them until told.
+  const strata = gl.createTexture();
+  function shelve(pages) {
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, strata);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, pages.length, 1, 0, gl.RED, gl.UNSIGNED_BYTE, pages);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+  shelve(new Uint8Array(593).fill(255));
+  gl.uniform1i(gl.getUniformLocation(stone, 'strata'), 1);
   gl.enable(gl.DEPTH_TEST);
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const layers = []; // Matching formats let WebGL copy depth as well as ink, even on tiled GPUs.
@@ -392,7 +411,7 @@ function renderer(canvas, packs, touch, bank) {
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, mask, gl.NEAREST);
   }
-  return (births, dirty, now, dpr, ink, calm, view, live, moving, kin) => {
+  const frame = (births, dirty, now, dpr, ink, calm, view, live, moving, kin) => {
     const { width: w, height: h } = canvas;
     const inkAndDepth = gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT;
     gl.viewport(0, 0, w, h);
@@ -442,6 +461,7 @@ function renderer(canvas, packs, touch, bank) {
     draw(outline);
     if (reuse) copy(layers[1].fb, null, gl.COLOR_BUFFER_BIT, w, h);
   };
+  return Object.assign(frame, { shelve });
 }
 
 // `text` holds the page's two blocks of writing; the camera keeps the stones above them. `over`
@@ -692,10 +712,25 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
   const moved = new ResizeObserver(request);
   for (const block of text) moved.observe(block);
   if (map) new ResizeObserver(chart).observe(map);
+  // The pages of vocabulary rows, where the bank ships them apart from the slabs.
+  const leaves = bank.groups.flatMap((g) =>
+    g.members.flatMap(([id]) => (/^t\d+$/.test(id) ? [[+id.slice(1), g.hash]] : [])),
+  );
+  let shelved = leaves.length ? 0 : 593;
   function reveal(saved, instant = false) {
     const now = performance.now() / 1000;
+    if (leaves.length) {
+      const pages = new Uint8Array(593);
+      for (const [page, hash] of leaves) if (saved.has(hash)) pages[page] = 255;
+      const count = pages.reduce((n, v) => n + (v > 0), 0);
+      if (count !== shelved) {
+        shelved = count;
+        gpu?.shelve(pages);
+        dirty = true;
+      }
+    }
     packs.forEach((p, i) => {
-      if (saved.has(bank.groups[p.bundle].hash)) {
+      if (p.bundle < 0 ? shelved > 0 : saved.has(bank.groups[p.bundle].hash)) {
         if (births[i] === Infinity) {
           births[i] = instant ? -2 : now + noise(i) * 0.32;
           until = Math.max(until, births[i] + 1.02);
@@ -776,7 +811,7 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
   function tell() {
     if (chosen < 0) return;
     const { id, size, bundle } = packs[chosen],
-      group = bank.groups[bundle],
+      group = bank.groups[bundle] ?? null, // A slab belongs to no single bundle.
       cell = /^f(\d+)-(\d+)$/.exec(id),
       count = [0, 0, 0];
     kin.forEach((lit, i) => {
@@ -794,6 +829,7 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
       marked: live !== quiet || !!ink,
       // The share of its layer's squared activation in the frame the contours show.
       share: cell && ink && group.stage <= ink.stage ? (ink.after[cell[1] * 26 + +cell[2]] / 255) ** 2 : null,
+      shelved, // Pages of vocabulary rows on this device, of 593.
       rows: /^e/.test(id) ? live.rows.length : 0,
       page: !!live.pages?.has(chosen),
     });

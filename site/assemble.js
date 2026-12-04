@@ -1,28 +1,31 @@
 const bank =
-  'https://huggingface.co/sadasat/violetto-by-degrees/resolve/fd75a6d573e8326ffceb908154518d32f655ea6e/bank/';
+  'https://huggingface.co/sadasat/violetto-by-degrees/resolve/ae68fb80ee7349b2f481e6585d2de99f42810f9e/bank/';
 
 // A new worker (and a zero-filled image) for each distinct mask. Never decode a cached superset.
-self.onmessage = async ({ data: { groups, size, cacheName, consent, imageName } }) => {
+// With `only`, the bundles are checked and saved and no model file is written.
+self.onmessage = async ({ data: { groups, size, cacheName, consent, imageName, only } }) => {
   const stop = new AbortController();
   self.onmessage = ({ data }) => {
     if (data.pause) stop.abort();
   };
   let io;
   try {
-    const dir = await navigator.storage.getDirectory();
-    const handle = await dir.getFileHandle(imageName, { create: true });
-    if (!handle.createSyncAccessHandle)
-      throw Error(
-        'This browser cannot write the temporary model file. Try a recent browser with site storage enabled.',
-      );
-    io = await handle.createSyncAccessHandle();
-    io.truncate(size); // Ask for the working space before downloading weights.
-    stop.signal.throwIfAborted();
+    if (!only) {
+      const dir = await navigator.storage.getDirectory();
+      const handle = await dir.getFileHandle(imageName, { create: true });
+      if (!handle.createSyncAccessHandle)
+        throw Error(
+          'This browser cannot write the temporary model file. Try a recent browser with site storage enabled.',
+        );
+      io = await handle.createSyncAccessHandle();
+      io.truncate(size); // Ask for the working space before downloading weights.
+      stop.signal.throwIfAborted();
+    }
     postMessage({
       phase: consent.length ? 'Downloading and unpacking' : 'Unpacking saved weights',
     });
     const cache = await caches.open(cacheName),
-      image = new Uint8Array(size);
+      image = only ? null : new Uint8Array(size);
     let next = 0;
     async function copyGroup() {
       while (next < groups.length) {
@@ -53,6 +56,7 @@ self.onmessage = async ({ data: { groups, size, cacheName, consent, imageName } 
           await cache.put(cacheKey, response.clone());
         }
         postMessage({ saved: g.hash });
+        if (only) continue;
         const blob = await response.blob();
         let pos = 0;
         for (const [, length] of g.members) {
@@ -92,6 +96,7 @@ self.onmessage = async ({ data: { groups, size, cacheName, consent, imageName } 
       ),
     );
     stop.signal.throwIfAborted();
+    if (only) return postMessage({ ready: true });
     postMessage({ phase: 'Writing the model file' });
     const block = 4 * 1024 * 1024;
     for (let off = 0; off < size; off += block) {

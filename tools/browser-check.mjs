@@ -5,6 +5,29 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 
+const base = new URL(process.argv[2] || 'http://localhost:8000');
+// The published catalogs say what to expect, so this check follows a re-cut bank without edits.
+const [bank, questions] = await Promise.all(
+  ['bank/index.json', 'questions.json'].map(async (file) => (await fetch(new URL(file, base))).json()),
+);
+const top = Math.max(...bank.groups.map((g) => g.stage)),
+  roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'],
+  mb = (n) => `${(n / 1e6).toFixed(1)} MB`,
+  upTo = (stage) => bank.groups.filter((g) => g.stage <= stage),
+  size = (groups) => groups.reduce((n, g) => n + g.size, 0),
+  held = (stage) => `${mb(size(upTo(stage)))} of ${mb(size(bank.groups))} here`,
+  // Pages of vocabulary rows are not stones of their own: together they are the five slabs.
+  stones = (stage) => {
+    const ids = upTo(stage).flatMap((g) => g.members.map(([id]) => id));
+    return (ids.filter((id) => id[0] !== 't').length + (ids.some((id) => id[0] === 't') ? 5 : 0)).toLocaleString('en-US');
+  },
+  listed = (stage) => questions.filter((q) => q.stage === stage),
+  first = listed(0)[0];
+// By default three questions of each degree are asked. ALL=1 asks every listed question and
+// reports the ones that differ at the end; SHARD=1/3 takes every third, for parallel runs.
+const all = !!process.env.ALL,
+  [shard, shards] = (process.env.SHARD || '0/1').split('/').map(Number),
+  differs = [];
 const profile = await mkdtemp(join(tmpdir(), 'degrees-'));
 const context = await chromium.launchPersistentContext(profile, {
   executablePath: process.env.CHROME_BIN,
@@ -30,7 +53,7 @@ async function inspect(quarry) {
   };
   const sheet = quarry.locator('#stone'),
     pack = () => quarry.locator('#stone-facts dt:text-is("Pack") + dd').innerText(),
-    place = async () => Number((await quarry.locator('#stone-kind').innerText()).match(/stone ([\d,]+) of 1,943$/i)[1].replace(',', '')),
+    place = async () => Number((await quarry.locator('#stone-kind').innerText()).match(/stone ([\d,]+) of [\d,]+$/i)[1].replace(',', '')),
     still = () => quarry.evaluate(() => [
       Math.round(document.querySelector('.entry').getBoundingClientRect().top),
       document.documentElement.scrollHeight - innerHeight,
@@ -69,7 +92,7 @@ async function visitQuarry(count, complete) {
   const quarry = await context.newPage();
   const before = weights().length;
   try {
-    await quarry.goto(new URL('quarry.html', page.url()).href);
+    await quarry.goto(new URL('quarry.html', base).href);
     await quarry.getByText(`${count} stones`, { exact: true }).waitFor();
     assert.equal(await quarry.locator('#free').isVisible(), complete);
     assert.equal(weights().length, before, 'Reopening the landscape must not request weights');
@@ -85,41 +108,71 @@ const ground = () =>
     Math.round(document.querySelector('.entry').getBoundingClientRect().top),
     document.documentElement.scrollHeight - innerHeight,
   ]);
-let rest;
-async function ask(selector) {
-  await page.locator(selector).click();
-  await page.locator('#shelf-open').waitFor({ timeout: 180000 });
-  // The page stays quiet about an exact answer and names any difference.
-  assert.equal(
-    await page.locator('#status').textContent(),
-    '',
-    'Expected exact prompt, text and tokens through EOS',
+// The menu is back and nothing is running.
+const idle = () =>
+  page.waitForFunction(
+    () => document.querySelector('#choices .choice, #free:not([hidden])') && document.getElementById('pause').hidden,
+    null, { timeout: 900000 },
   );
+let rest;
+// Ask and wait for the page's own verdict. The last-run record says when a run has ended. The
+// legend cannot: the replay of a recording takes it over a moment after the answer is complete.
+async function ask(click, id) {
+  await page.evaluate(() => (document.getElementById('diagnostic').textContent = ''));
+  await click();
+  await page.waitForFunction(
+    () => /^(Completed|Error|Storage full|Stopped by you) · /.test(document.getElementById('diagnostic').textContent) ||
+      /differs|limit|Not enough|could not|Cannot|returned|incomplete|evicted/i.test(document.getElementById('status').textContent),
+    null, { timeout: 300000 },
+  );
+  await idle();
+  // The page stays quiet about an exact answer and names any difference.
+  const status = await page.locator('#status').textContent();
+  if (all && id && status) return differs.push(`${id}: ${await page.locator('#title').innerText()} (${status})`);
+  assert.equal(status, '', `Expected exact prompt, text and tokens through EOS${id ? ` for ${id}` : ''}`);
   assert.deepEqual(await ground(), rest, 'An answer must not move the writing or scroll the page');
 }
+const fromMenu = (id) => ask(() => page.locator(`#choices [data-question="${id}"]`).click(), id);
+const fromList = (id) =>
+  ask(async () => {
+    await page.locator('#shelf-open').click();
+    await page.locator(`#saved-choices [data-question="${id}"]`).click();
+  }, id);
 try {
-  await page.goto(process.argv[2] || 'http://localhost:8000');
+  await page.goto(base.href);
   await page.locator('#choices button').first().waitFor();
-  assert.equal(await page.locator('#choices button').count(), 3);
+  assert.equal(await page.locator('#choices button').count(), 1);
   rest = await ground();
   assert.equal(rest[1], 0);
   assert.equal(await page.locator('#count').innerText(), '0 stones');
   assert.equal(weights().length, 0);
   assert(!requests.some((u) => /huggingface\.co|\/(runtime|traces)\//.test(u)));
-  await page.locator('#choices [data-question=oddprime]').click();
+  // The first degree is small enough to arrive whole before a pause on a fast network.
+  // Let two bundles through and hold the rest until the pause, so it always lands partway.
+  const bundle = /\/bank\/[a-f0-9]{64}\.bin$/;
+  let through = 2,
+    release;
+  const paused = new Promise((resolve) => (release = resolve));
+  await context.route(bundle, async (route) => {
+    if (through-- <= 0) await paused;
+    await route.continue().catch(() => {}); // A paused download has already cancelled its request.
+  });
+  await page.locator(`#choices [data-question="${first.id}"]`).click();
   await page.waitForFunction(() => document.querySelector('#count').textContent !== '0 stones');
   await page.locator('#pause').click();
+  release();
+  await context.unroute(bundle);
   await page.locator('#choices button').first().waitFor();
   assert.match(await page.locator('#status').innerText(), /Paused/);
   assert.match(await page.locator('#diagnostic').textContent(), /^Stopped by you · Degree I/);
   const quoted = await page.locator('#instruction').innerText();
-  const held = await page.locator('#held').innerText();
-  assert(parseFloat(held) > 0 && parseFloat(held) < 221.6);
+  const part = await page.locator('#held').innerText();
+  assert(parseFloat(part) > 0 && parseFloat(part) < parseFloat(held(0)));
   const beforePause = weights();
   await page.reload();
   await page.locator('#choices button').first().waitFor();
   assert.equal(await page.locator('#instruction').innerText(), quoted);
-  assert.equal(await page.locator('#held').innerText(), held);
+  assert.equal(await page.locator('#held').innerText(), part);
   assert.doesNotMatch(await page.locator('#status').textContent(), /Interrupted/);
   assert.deepEqual(weights(), beforePause);
   // Unfinished requests may legitimately be retried; count duplicates from resume.
@@ -127,73 +180,95 @@ try {
   await Promise.all([
     page.waitForFunction(
       // The answer is written in the headline while it is generated, with a leader to its row.
-      () => document.querySelector('#title.writing')?.textContent === '2' &&
+      () => document.querySelector('#title.writing')?.textContent === '6' &&
         document.getElementById('title').getAttribute('aria-busy') === 'true' &&
         !document.getElementById('leader').hasAttribute('hidden') && !document.getElementById('pause').hidden,
       null, { timeout: 180000 },
     ),
-    ask('#choices [data-question=oddprime]'),
+    fromMenu(first.id),
   ]);
-  assert.equal(await page.locator('#title').innerText(), '2');
+  assert.equal(await page.locator('#title').innerText(), '6');
+  assert.equal(await page.locator('#held').innerText(), held(0));
   const survey = page.locator('#survey'),
     legend = page.locator('#legend');
-  await legend.filter({ hasText: 'the row of “2”' }).waitFor();
-  const count = weights().length;
-  assert(count > 0);
-  await visitQuarry('331', false);
-  await context.setOffline(true);
-  const ids = await page
-    .locator('#saved-choices button')
-    .evaluateAll((bs) => bs.map((b) => b.dataset.question));
-  assert.equal(ids.length, 21); // Anchor and twenty curated questions, exactly one frozen mask.
-  for (const id of ids.filter((id) => id !== 'oddprime')) {
-    await page.locator('#shelf-open').click();
-    await ask(`#saved-choices [data-question="${id}"]`);
+  await legend.filter({ hasText: 'the row of “6”' }).waitFor();
+  await visitQuarry(stones(0), false);
+  let asked = 1;
+  for (let stage = 1; stage <= top; stage++) {
+    // Continue brings the next degree's bundles here and opens no model.
+    assert.match(
+      await page.locator('#choices .raise small').innerText(),
+      new RegExp(`^\\+${mb(size(upTo(stage)) - size(upTo(stage - 1))).replace('.', '\\.')} ╱ `),
+    );
+    await page.locator('#choices .raise').click();
+    await page.locator('#held').filter({ hasText: held(stage) }).waitFor({ timeout: 900000 });
+    await idle();
+    assert.equal(await page.locator('#count').innerText(), `${stones(stage)} stones`);
+    const tested = questions.filter((q) => q.stage <= stage).length;
+    assert.equal(
+      await page.locator('#title').innerText(),
+      stage === top ? 'Ask Violetto anything.' : `${tested} questions so far.`,
+    );
+    assert.equal(await page.locator('#free').isVisible(), stage === top);
+    assert.equal(await page.locator('#saved-choices button').count(), tested);
+    assert.deepEqual(await ground(), rest, 'A new degree must not move the writing or scroll the page');
+    const mine = all ? listed(stage).filter((_, i) => i % shards === shard) : listed(stage).slice(0, 3);
+    if (stage === 1 && !all) {
+      const [replayed, ...offline] = mine;
+      await fromList(replayed.id);
+      // The replay marks rows on the stones. It never rewrites the answer or leaves a leader behind.
+      await legend.filter({ hasText: /the row of “.+”/ }).waitFor();
+      await legend.filter({ hasText: 'the row of the stop token' }).waitFor();
+      const written = await page.locator('#title').innerText();
+      assert.equal(await page.locator('#title[aria-busy], #title.writing').count(), 0);
+      assert.equal(await page.locator('#leader').getAttribute('hidden'), '');
+      await page.getByRole('button', { name: 'Replay the recording' }).click();
+      await legend.filter({ hasText: /the row of “.+”/ }).waitFor();
+      assert.equal(await page.locator('#title').innerText(), written);
+      // Saved weights answer with the network gone. Only the recording is missed.
+      const count = weights().length;
+      await context.setOffline(true);
+      for (const q of offline) await fromList(q.id);
+      await legend.filter({ hasText: /recording is unavailable/ }).waitFor();
+      assert.equal(weights().length, count);
+      await context.setOffline(false);
+      console.log(`${offline.length} exact answers offline at degree II; zero new weight requests`);
+    } else for (const q of mine) await fromList(q.id);
+    asked += mine.length;
+    console.log(`Degree ${roman[stage]}: ${held(stage)}; ${mine.length} of ${listed(stage).length} new questions asked`);
   }
-  await legend.filter({ hasText: /recording is unavailable/ }).waitFor();
-  assert.equal(weights().length, count);
-  console.log('20 exact starter answers offline; zero new weight requests');
-  await context.setOffline(false);
-  await ask('#choices [data-question=days]');
-  await legend.filter({ hasText: 'the row of “7”' }).waitFor();
-  await legend.filter({ hasText: 'the row of the stop token' }).waitFor();
-  // The replay marks rows on the stones. It never rewrites the answer or leaves a leader behind.
-  assert.equal(await page.locator('#title').innerText(), '7');
-  assert.equal(await page.locator('#title[aria-busy], #title.writing').count(), 0);
-  assert.equal(await page.locator('#leader').getAttribute('hidden'), '');
-  await page.getByRole('button', { name: 'Replay the recording' }).click();
-  await legend.filter({ hasText: 'the row of “7”' }).waitFor();
-  for (const id of ['half', 'hours', 'outfits']) await ask(`#choices [data-question=${id}]`);
-  await legend.filter({ hasText: /, \d+ of 79\./ }).waitFor();
-  assert.equal(await page.locator('#free').isVisible(), false);
-  assert.equal(await page.locator('#held').innerText(), '560.5 MB of 580.3 MB here');
-  await page.locator('[data-question=finish]').click();
-  await page.locator('#free:visible').waitFor({ timeout: 180000 });
-  assert.equal(await survey.isVisible(), false);
-  assert.equal(await page.locator('#held').innerText(), '580.3 MB of 580.3 MB here');
+  assert.deepEqual(differs, [], 'Every listed question is exact at its degree');
+  // The one worked answer, on the complete model, with its recording.
+  if (!all) {
+    const worked = questions.find((q) => q.worked);
+    await fromList(worked.id);
+    await legend.filter({ hasText: /, \d+ of \d+\./ }).waitFor();
+    assert.equal(await page.locator('#answer').isVisible(), true);
+  }
   assert.equal(new Set(weights()).size, weights().length);
   const downloads = [...new Set([...beforePause, ...weights()])];
-  assert.equal(downloads.length, 124);
+  assert.equal(downloads.length, bank.groups.length);
   const bases = [...new Set(downloads.map((url) => new URL('.', url).href))];
   assert.equal(bases.length, 1);
   assert.match(bases[0], /^https:\/\/huggingface\.co\/sadasat\/violetto-by-degrees\/resolve\/[0-9a-f]{40}\/bank\/$/);
   const keys = await page.evaluate(async () => {
-    const cache = await caches.open(`violetto-degrees-v1:${new URL('.', location.href).pathname}`);
+    const cache = await caches.open(`violetto-degrees-v2:${new URL('.', location.href).pathname}`);
     return (await cache.keys()).map((r) => r.url);
   });
   assert.deepEqual(keys.sort(), downloads.map((u) => new URL(`bank/${u.split('/').pop()}`, page.url()).href).sort());
-  await visitQuarry('1,943', true);
+  await visitQuarry(bank.order.length.toLocaleString('en-US'), true);
   const recordings = () => requests.filter((url) => url.includes('/traces/'));
   const beforeFree = recordings();
+  const free = () => ask(() => page.locator('#free button').click());
   await page.locator('#prompt').fill('What is 2 + 3?');
-  await ask('#free button');
+  await free();
   assert.match(await page.locator('#answer').innerText(), /5/);
   assert.equal(await survey.isVisible(), false);
   assert.match(await legend.innerText(), /no token IDs or recording/);
   assert.deepEqual(recordings(), beforeFree, 'Free answers have no recorded activity');
   // This answer splits a multi-byte character across two tokens. Free input must still finish.
   await page.locator('#prompt').fill('A train leaves at 3 pm and arrives at 7 pm. How long is the trip?');
-  await ask('#free button');
+  await free();
 
   // Exercise the answer display with fixed outputs, independent of how the model words a reply.
   async function display(text, finish_reason = 'stop') {
@@ -230,7 +305,7 @@ try {
   // A smaller question must reopen its exact mask even after the complete bank was cached.
   const beforeReplay = weights();
   await page.locator('#shelf-open').click();
-  await page.locator('#saved-choices [data-question=oddprime]').click();
+  await page.locator(`#saved-choices [data-question="${first.id}"]`).click();
   await page.getByText('Opening Violetto on this device…', { exact: true }).waitFor();
   await page.reload();
   await page.locator('#shelf-open').waitFor();
@@ -247,17 +322,17 @@ try {
     };
   });
   await page.reload({ waitUntil: 'commit' });
-  await page.locator('#choices [data-question=oddprime]').click();
+  await page.locator(`#choices [data-question="${first.id}"]`).click();
   assert.equal(await page.locator('#pause').isVisible(), false, 'No download before the inventory is known');
   await page.evaluate(() => window.finishListing());
   await page.getByText('The stones are still.', { exact: true }).waitFor();
-  assert.equal(await page.locator('#count').innerText(), '1,943 stones');
+  assert.equal(await page.locator('#count').innerText(), `${bank.order.length.toLocaleString('en-US')} stones`);
   await page.locator('#shelf-open').waitFor({ timeout: 180000 });
   assert.equal(await page.locator('#status').textContent(), '');
-  assert.equal(await page.locator('#title').innerText(), '2');
+  assert.equal(await page.locator('#title').innerText(), '6');
   assert.deepEqual(weights(), beforeReplay);
   console.log(
-    '124 bundles from one pinned Hub revision under the original site cache keys; pause, resume and all six degrees passed',
+    `${bank.groups.length} bundles from one pinned Hub revision under the site's cache keys; pause, resume, ${asked} exact answers and all ${top + 1} degrees passed`,
   );
 } finally {
   await context.close();
