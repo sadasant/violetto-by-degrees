@@ -45,6 +45,10 @@ function assembleSlice(options, signal, onSaved, onPhase) {
   });
 }
 
+// Save a degree's bundles without opening a model. Nothing else on the device changes.
+export const download = (options, signal, onSaved, onPhase) =>
+  assembleSlice({ ...options, only: true }, signal, onSaved, onPhase);
+
 // One working image per origin, held for as long as the runtime can read it.
 // Keep the saved bundles; only the disposable GGUF is removed on exit or error.
 export async function openSlice(options, signal, onSaved, onPhase) {

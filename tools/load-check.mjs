@@ -7,8 +7,9 @@ assert(url && ['static', 'bundled'].includes(mode), 'Usage: node tools/load-chec
 const bundled = mode === 'bundled';
 // Decoded bytes of everything the static entry requests, and the compressed bundled document.
 // Raise a budget only on purpose: every byte here arrives before the first question.
-const staticBudget = 164_000,
-  bundledBudget = 65_500;
+// Raised once, for the ladder: 533 questions with a SHA-256 each, and 593 vocabulary pages in the index.
+const staticBudget = 258_000,
+  bundledBudget = 98_500;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
 async function visit(prepare) {
   const context = await browser.newContext();
@@ -31,7 +32,7 @@ async function visit(prepare) {
 }
 try {
   const { context, page, requests } = await visit();
-  assert.equal(await page.locator('#choices button').count(), 3);
+  assert.equal(await page.locator('#choices button').count(), 1); // The first degree answers one question.
   assert.equal(await page.locator('#count').innerText(), '0 stones');
   const load = await page.evaluate(() => {
     const [document] = performance.getEntriesByType('navigation');
@@ -66,7 +67,7 @@ try {
     }),
   );
   await plain.page.locator('#render-note').waitFor({ state: 'visible' });
-  assert.equal(await plain.page.locator('#choices button').count(), 3);
+  assert.equal(await plain.page.locator('#choices button').count(), 1);
   await plain.context.close();
 
   // Saved bundles restore their stones and questions, with or without a last-run record.
@@ -77,20 +78,22 @@ try {
       await page.evaluate(async (record) => {
         const bank = await (await fetch('./bank/index.json')).json();
         const cache = await caches.open(
-          `violetto-degrees-v1:${new URL('.', location.href).pathname}`,
+          `violetto-degrees-v2:${new URL('.', location.href).pathname}`,
         );
         for (const g of bank.groups.filter((g) => g.stage === 0))
           await cache.put(`./bank/${g.hash}.bin`, new Response(''));
         if (record) localStorage.setItem('violetto-quarry:last-run', 'Completed · Degree I');
       }, record);
     });
-    await back.page.getByText('331 stones', { exact: true }).waitFor();
-    assert.equal(await back.page.locator('#choices button').count(), 1);
-    assert.equal(
-      await back.page.locator('#instruction').innerText(),
-      'Next: Degree II ╱ The calendar',
+    await back.page.getByText('126 stones', { exact: true }).waitFor();
+    // The first question again, and the way up with what it costs and what it adds.
+    assert.equal(await back.page.locator('#choices button').count(), 2);
+    assert.equal(await back.page.locator('#instruction').innerText(), 'New at degree I');
+    assert.match(
+      await back.page.locator('#choices .raise small').innerText(),
+      /^\+\d+\.\d MB ╱ \d+ more questions$/,
     );
-    assert.equal(await back.page.locator('#shelf-open').isVisible(), true);
+    assert.equal(await back.page.locator('#shelf-open').isVisible(), false, 'One question needs no list');
     await back.context.close();
   }
   console.log(

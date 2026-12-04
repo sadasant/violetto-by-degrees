@@ -74,7 +74,10 @@ def rebuild_bank(model):
             if sum(map(len,parts)) >= 4_000_000: flush()
         if parts: flush()
         print('Prepared degree', stage+1, flush=True)
+    # The stones, in file order. The 593 pages of vocabulary rows (t0..t592) are drawn as the five
+    # column slabs of token_embd they fill, e0..e4, which stand where the first page starts.
     order = sorted(spans, key=lambda k: min(r[0] for r in spans[k]))
+    at = order.index('t0'); order = [k for k in order if k[0] != 't']; order[at:at] = ['e%d' % part for part in range(5)]
     (dest/'index.json').write_text(json.dumps(dict(size=len(raw), groups=groups, order=order), separators=(',',':')))
 
 if __name__ == '__main__':

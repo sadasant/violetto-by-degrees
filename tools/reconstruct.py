@@ -29,10 +29,10 @@ def reconstruct(degree):
         total += len(body)
     digest = hashlib.sha256(image).hexdigest()
     print(f'Degree {degree}: {total:,} compressed bytes; reconstructed SHA-256 {digest}')
-    if degree == 6 and digest != MODEL_HASH: raise ValueError('Full model was not restored')
+    if degree == 1 + max(group['stage'] for group in index['groups']) and digest != MODEL_HASH: raise ValueError('Full model was not restored')
     return image
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__); parser.add_argument('degree',type=int,choices=range(1,7)); parser.add_argument('--out', type=Path)
+    parser = argparse.ArgumentParser(description=__doc__); parser.add_argument('degree',type=int,choices=range(1,9)); parser.add_argument('--out', type=Path)
     args = parser.parse_args(); image = reconstruct(args.degree)
     if args.out: args.out.write_bytes(image)

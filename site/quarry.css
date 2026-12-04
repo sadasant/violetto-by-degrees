@@ -274,6 +274,9 @@ h1.writing.more {
   text-decoration-color: var(--pencil);
   text-decoration-thickness: 1px;
 }
+.raise i {
+  font-style: normal;
+}
 .choice small {
   margin-left: auto;
   white-space: nowrap;
@@ -462,12 +465,30 @@ dialog .close {
   overflow: hidden;
   clip-path: inset(50%);
 }
+/* A narrow or a low window. On the ladder the folio already names the degree, and one new question
+   is offered: two that wrap would push the way up below the fold. Every question is one tap away. */
+@media (max-width: 680px), (max-height: 510px) {
+  .leaf:has(.raise) #instruction,
+  .raise i,
+  #choices:has(.raise) .choice:nth-child(2):not(.raise) {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  /* Keep the cost of the next degree on the line of its button. */
+  .choice {
+    gap: 0.5em;
+  }
+  .choice small {
+    font-size: 11px;
+  }
+}
 @media (max-width: 680px) {
   /* Room for the three first questions, and no more than that until the window is tall:
      the stones get the rest. */
   main {
-    height: clamp(min(404px, 66vh), 54vh, 480px);
-    height: clamp(min(404px, 66svh), 54svh, 480px);
+    height: clamp(min(404px, 68vh), 54vh, 480px);
+    height: clamp(min(404px, 68svh), 54svh, 480px);
   }
   .leaf {
     display: block;

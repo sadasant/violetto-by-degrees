@@ -1,5 +1,7 @@
 """Check that the published index, questions, recordings and page copy still describe the same quarry."""
+import csv
 import gzip
+import hashlib
 import json
 import re
 from prepare import ROOT
@@ -20,7 +22,9 @@ def check():
             packs[key] = group['stage']
     # A pack that moved to another degree would change what an earlier question downloads.
     if packs != {key: stage for stage, keys in enumerate(stages) for key in keys}: raise ValueError('Index and recipe disagree on which degree introduces a pack')
-    if sorted(bank['order']) != sorted(packs): raise ValueError('Pack order is not a permutation of the published packs')
+    # The stones: every pack except the pages of vocabulary rows, which fill the five slabs.
+    slabs = [f'e{part}' for part in range(5)]
+    if sorted(bank['order']) != sorted([key for key in packs if key[0] != 't'] + slabs): raise ValueError('Pack order is not the published packs with the vocabulary as five slabs')
     cells = {tuple(map(int, m.groups())) for m in (re.fullmatch(r'f(\d+)-(\d+)', key) for key in packs) if m}
     if cells != {(layer, group) for layer in range(48) for group in range(26)}: raise ValueError('Feed-forward packs do not match the recorded 48 × 26 groups')
 
@@ -31,23 +35,23 @@ def check():
         key = f'v{token // 256}'
         expected = [[165224320 + 144*token, 1, 0, 144*min(256, 151680-token)]]
         if key not in packs or ranges.get(key) != expected: raise ValueError('Incorrect token row mapping: '+key)
-    # The row marks on the vocabulary slabs rely on token_embd being split into five column
-    # slices, each holding 210 of a row's 1,050 bytes for all 151,680 tokens in order, and on
-    # the output layer reusing that tensor: no other pack may hold a vocabulary-sized matrix.
-    for part in range(5):
-        if ranges.get(f'e{part}') != [[5960320 + 210*part, 151680, 1050, 210]]: raise ValueError(f'Incorrect vocabulary slice: e{part}')
-    if sorted(key for key in packs if re.fullmatch(r'e\d+', key)) != [f'e{part}' for part in range(5)]: raise ValueError('Expected five vocabulary slabs')
+    # The row marks on the vocabulary slabs rely on token_embd holding a 1,050-byte row for each of
+    # 151,680 tokens in order, drawn as five column slices of 210 bytes, and on the output layer
+    # reusing that tensor. It is published as 593 pages of 256 rows, each written field by field,
+    # so that a degree brings only the rows its questions read or write.
+    for page in range(593):
+        rows = min(256, 151680 - 256*page)
+        expected = [[5960320 + 1050*256*page + 210*part + start, rows, 1050, width]
+                    for part in range(5) for start, width in ((0, 128), (128, 64), (192, 16), (208, 2))]
+        if ranges.get(f't{page}') != expected: raise ValueError(f'Incorrect vocabulary page: t{page}')
+    if any(key[0] in 'et' and not re.fullmatch(r't\d+', key) for key in packs) or sum(key[0] == 't' for key in packs) != 593: raise ValueError('Expected 593 vocabulary pages')
     if "const vocabulary = 151680;" not in (SITE/'volume.js').read_text(): raise ValueError('volume.js no longer states the vocabulary size')
 
     ids = [q['id'] for q in questions]
     if len(set(ids)) != len(ids): raise ValueError('Duplicate question id')
     for q in questions:
-        if not 0 <= q['stage'] < len(stages)-1 or not re.fullmatch(r'[0-9a-f]{64}', q['digest']): raise ValueError('Invalid question: '+q['id'])
-    # The first menu is written into quarry.js; later degrees each offer their one question.
-    opening = re.search(r"for \(const id of \[([^\]]+)\]\)", (SITE/'quarry.js').read_text())
-    for name in re.findall(r"'([^']+)'", opening.group(1)):
-        if next((q['stage'] for q in questions if q['id'] == name), None) != 0: raise ValueError('Opening question is not a first-degree question: '+name)
-    if sorted({q['stage'] for q in questions}) != list(range(len(stages)-1)): raise ValueError('A degree has no question to offer')
+        if not 0 <= q['stage'] < len(stages) or not re.fullmatch(r'[0-9a-f]{64}', q['digest']): raise ValueError('Invalid question: '+q['id'])
+    if sorted({q['stage'] for q in questions}) != list(range(len(stages))): raise ValueError('A degree has no question to offer')
     traces = {path.stem: path.stat().st_size for path in (SITE/'traces').glob('*.u8')}
     if sorted(traces) != sorted(ids): raise ValueError('Questions and recordings differ: '+', '.join(sorted(set(traces) ^ set(ids))))
     trajectories = json.loads((ROOT/'recipe/trajectories.json').read_text())
@@ -57,14 +61,30 @@ def check():
         if not tokens or size != tokens*FRAME:
             raise ValueError(f'{name}: expected {tokens} recorded frames ({tokens*FRAME} bytes), found {size} bytes')
 
+    # A question can be read and written only with the rows its degree has brought. An absent row
+    # scores zero for every token, so the answer would differ without any pack being wrong.
+    here = set()
+    for stage, keys in enumerate(stages):
+        here |= {int(key[1:]) for key in keys if key[0] == 't'}
+        if here != {int(key[1:]) for degree in stages[:stage+1] for key in degree if key[0] == 'v'}: raise ValueError(f'Degree {stage+1} brings vocabulary and value pages for different tokens')
+        for q in questions:
+            lost = {token // 256 for token in trajectories[q['id']]['input'] + trajectories[q['id']]['ids']} - here
+            if q['stage'] == stage and lost: raise ValueError(f"{q['id']}: degree {stage+1} lacks vocabulary pages {sorted(lost)}")
+    # The page checks an answer against a digest of its prompt tokens, answer tokens and text.
+    # An empty reference text once made 24 right answers look wrong.
+    texts = {row['id']: row['reference_text'] for row in csv.DictReader((ROOT/'evidence/ladder-questions.csv').open(newline=''))}
+    for q in questions:
+        t = trajectories[q['id']]; body = json.dumps([t['input'], t['ids'], texts[q['id']]], separators=(',', ':'), ensure_ascii=False)
+        if not texts[q['id']] or hashlib.sha256(body.encode()).hexdigest() != q['digest']: raise ValueError('Digest does not match the reference: '+q['id'])
+
     # The visitor decides from these numbers; the page states them in prose.
     notes = ' '.join((SITE/'index.html').read_text().split())
     total = sum(group['size'] for group in bank['groups'])
-    for claim in (f'There are {len(packs):,} in the full quarry', f'The full bank is {total/1e6:.1f} MB',
+    for claim in (f'There are {len(bank["order"]):,} in the full quarry', f'The full bank is {total/1e6:.1f} MB',
                   f'Allow another {bank["size"]/1e6:.0f} MB of site storage',
-                  f'The first degree offers {sum(q["stage"] == 0 for q in questions)} tested questions'):
+                  f'The first degree answers {["none", "one"][sum(q["stage"] == 0 for q in questions)]}.'):
         if claim not in notes: raise ValueError('Field notes no longer say: '+claim)
-    print(f'{len(packs):,} packs in {len(bank["groups"])} bundles, {total:,} bytes; {len(questions)} questions with recordings')
+    print(f'{len(packs):,} packs in {len(bank["groups"])} bundles over {len(stages)} degrees, {total:,} bytes; {len(questions)} questions with recordings')
 
 if __name__ == '__main__':
     check()

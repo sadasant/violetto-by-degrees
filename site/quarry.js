@@ -1,20 +1,17 @@
-import { recoverIdleImage, openSlice, generate } from './inference.js';
+import { recoverIdleImage, openSlice, download, generate } from './inference.js';
 import { quarry } from './volume.js';
 
 const $ = (id) => document.getElementById(id),
   mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
-const stages = [
-  'I ╱ Number sense',
-  'II ╱ The calendar',
-  'III ╱ Halves',
-  'IV ╱ Units of time',
-  'V ╱ Combinations',
-  'VI ╱ Open questions',
-];
+let stages; // One name per degree, from how many questions it adds.
+const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const top = () => stages.length - 1;
 const reading = document.querySelectorAll('.entry, .action'); // The stones stay above these.
 const openScene = () =>
   (scene ??= quarry($('field'), bank, reading, $('leader'), document.querySelector('.signature'), $('map')));
-const cacheName = `violetto-degrees-v1:${new URL('.', location.href).pathname}`;
+const cacheName = `violetto-degrees-v2:${new URL('.', location.href).pathname}`;
+// The six-degree bank cut the same weights differently. None of its bundles can be used here.
+globalThis.caches?.delete(cacheName.replace('-v2:', '-v1:')).catch(() => {});
 const lastRunKey = 'violetto-quarry:last-run';
 let bank,
   questions,
@@ -60,7 +57,9 @@ function ledger(instant = false) {
   if (here.length) openScene();
   scene?.reveal(saved, instant);
   $('held').textContent = `${mb(bytes(here))} of ${mb(bytes(bank.groups))} here`;
-  const stones = here.reduce((s, g) => s + g.members.length, 0);
+  // Pages of vocabulary rows are not stones of their own: together they are the five slabs.
+  const stones = here.reduce((s, g) => s + g.members.filter(([id]) => id[0] !== 't').length, 0) +
+    (here.some((g) => g.members.some(([id]) => id[0] === 't')) ? 5 : 0);
   $('count').textContent = `${stones.toLocaleString('en-US')} stones`;
   $('held').closest('footer').style.setProperty('--saved', `${(100 * bytes(here)) / bytes(bank.groups)}%`);
 }
@@ -69,7 +68,7 @@ function choice(parent, q, cost) {
   b.className = 'choice';
   b.dataset.question = q.id;
   const text = document.createElement('span'); // Underline the question, not its cost.
-  text.textContent = q.q || 'Finish downloading Violetto';
+  text.textContent = q.q;
   b.append(text);
   if (cost) {
     const s = document.createElement('small');
@@ -78,7 +77,9 @@ function choice(parent, q, cost) {
   }
   b.onclick = () => run(q);
   parent.append(b);
+  return b;
 }
+const tested = () => questions.filter((q) => !missing(q.stage).length);
 function menu() {
   const next = stages.findIndex((_, i) => missing(i).length);
   const first = next === 0,
@@ -86,24 +87,32 @@ function menu() {
     list = $('choices');
   list.replaceChildren();
   $('instruction').hidden = full; // The headline and the question box already say it.
-  $('shelf-open').hidden = first;
+  $('shelf-open').hidden = tested().length < 2;
   $('free').hidden = !full;
   if (first) {
+    const starters = questions.filter((q) => q.stage === 0).slice(0, 3);
     $('instruction').textContent =
-      `Choose one: up to ${mb(bytes(missing(0)))} of weights plus runtime, 670 MB temporary storage`;
-    for (const id of ['oddprime', 'm-0-1', 't-015'])
-      choice(
-        list,
-        questions.find((q) => q.id === id),
-      );
+      `${starters.length > 1 ? 'Choose one' : 'The first question'}: ${mb(bytes(missing(0)))} of weights plus runtime, 670 MB temporary storage`;
+    for (const q of starters) choice(list, q);
   } else if (!full) {
-    $('instruction').textContent = `Next: Degree ${stages[next]}`;
-    const q = questions.find((q) => q.stage === next) || { id: 'finish', stage: 5 };
-    choice(list, q, '+' + mb(bytes(missing(next))));
+    // The newest questions first, then the way up.
+    $('instruction').textContent = `New at degree ${roman[next - 1]}`;
+    for (const q of questions.filter((q) => q.stage === next - 1).slice(0, 2)) choice(list, q);
+    const more = questions.filter((q) => q.stage === next).length;
+    const raise = choice(
+      list,
+      { id: 'raise', stage: next, q: 'Continue' },
+      `+${mb(bytes(missing(next)))} ╱ ${next === top() ? 'any question' : `${more} more question${more === 1 ? '' : 's'}`}`,
+    );
+    raise.classList.add('raise');
+    // A narrow screen keeps the cost on the same line and lets the folio name the degree on arrival.
+    const far = document.createElement('i');
+    far.textContent = ` to degree ${roman[next]}`;
+    raise.firstChild.append(far);
   }
   if (!first) {
-    const ready = questions.filter((q) => !missing(q.stage).length);
-    $('shelf-open').textContent = `Or ask one of ${ready.length} saved questions`;
+    const ready = tested();
+    $('shelf-open').textContent = `All ${ready.length} questions`;
     $('saved-choices').replaceChildren();
     for (const stage of [...new Set(ready.map((q) => q.stage))].reverse()) {
       const heading = document.createElement('h3');
@@ -187,24 +196,24 @@ function restKey() {
   key(
     !saved.size
       ? 'Faint outlines: weight packs not here yet.'
-      : missing(5).length
+      : missing(top()).length
         ? 'Stones: weight packs saved here. Faint outlines: the rest.'
         : 'Each stone is one weight pack. The five tallest hold the vocabulary.',
   );
 }
 function resumeCaption() {
   restKey();
-  if (!missing(5).length)
+  if (!missing(top()).length)
     caption(
-      'Degree VI ╱ The complete quarry',
+      `Degree ${roman[top()]} ╱ The complete quarry`,
       'Ask Violetto anything.',
       'Your question and the answer stay on this device.',
     );
   else if (!missing(0).length)
     caption(
       `Degree ${stages[stages.findIndex((_, i) => missing(i).length) - 1]}`,
-      'Pick up from here.',
-      'Ask with the weights already here, or raise the next degree.',
+      `${tested().length} question${tested().length === 1 ? '' : 's'} so far.`,
+      `Of ${questions.length} tested, on these weights alone.`,
     );
   else
     caption(
@@ -299,7 +308,7 @@ async function run(q) {
   caption(
     `Degree ${stages[q.stage]}`,
     cost ? 'The quarry is rising.' : 'The stones are still.',
-    q.q || 'Bring the rest of Violetto here.',
+    q.id === 'raise' ? `Bringing degree ${roman[q.stage]} here.` : q.q,
   );
   restKey();
   if (cost) key('A stone rises when its pack is checked and saved here.');
@@ -308,7 +317,41 @@ async function run(q) {
     step = `Degree ${stages[q.stage].split(' ╱ ')[0]} · ${label}`;
     record(`In progress · ${step}`);
   }
+  const progress = () => {
+    $('status').textContent =
+      cost && missing(q.stage).length
+        ? `${mb(cost - bytes(missing(q.stage)))} of ${mb(cost)} saved for this degree.`
+        : q.id === 'raise'
+          ? ''
+          : 'Opening the saved weights on this device…';
+  };
+  const arrived = (hash) => {
+    if (!saved.has(hash)) {
+      saved.add(hash);
+      ledger();
+      progress();
+    }
+  };
+  const request = (stage) => ({
+    groups: groupsFor(stage),
+    size: bank.size,
+    cacheName,
+    consent: consent.map((g) => g.hash),
+  });
   try {
+    if (q.id === 'raise') {
+      // Bring the next degree's packs here. No model is opened until a question is asked.
+      controller = new AbortController();
+      $('pause').textContent = 'Pause download';
+      $('pause').hidden = false;
+      progress();
+      await download(request(q.stage), controller.signal, arrived, phase);
+      record(`Completed · ${step}`);
+      await refreshSaved();
+      resumeCaption();
+      $('status').textContent = '';
+      return;
+    }
     if (loaded !== q.stage || cost) {
       if (slice) {
         const previous = slice;
@@ -319,28 +362,11 @@ async function run(q) {
       controller = new AbortController();
       $('pause').textContent = cost ? 'Pause download' : 'Cancel';
       $('pause').hidden = false;
-      const progress = () => {
-        $('status').textContent =
-          cost && missing(q.stage).length
-            ? `${mb(cost - bytes(missing(q.stage)))} of ${mb(cost)} saved for this degree.`
-            : 'Opening the saved weights on this device…';
-      };
       progress();
       slice = await openSlice(
-        {
-          groups: groupsFor(q.stage),
-          size: bank.size,
-          cacheName,
-          consent: consent.map((g) => g.hash),
-        },
+        request(q.stage),
         controller.signal,
-        (hash) => {
-          if (!saved.has(hash)) {
-            saved.add(hash);
-            ledger();
-            progress();
-          }
-        },
+        arrived,
         (label) => {
           phase(label);
           if (label === 'Writing the model file')
@@ -353,12 +379,6 @@ async function run(q) {
         },
       );
       loaded = q.stage;
-    }
-    if (q.id === 'finish') {
-      record(`Completed · ${step}`);
-      resumeCaption();
-      $('status').textContent = '';
-      return;
     }
     $('title').textContent = 'Violetto is reading.';
     $('title').setAttribute('aria-busy', 'true'); // Announce the finished answer, not each token.
@@ -449,7 +469,7 @@ $('notes-open').onclick = () => {
 $('free').onsubmit = (e) => {
   e.preventDefault();
   const q = $('prompt').value.trim();
-  if (q) run({ id: 'free', stage: 5, worked: true, q });
+  if (q) run({ id: 'free', stage: top(), worked: true, q });
 };
 
 // Any stone can be asked what it holds. Its sheet takes the place of the writing until it is put
@@ -464,7 +484,7 @@ const holds = {
     'Vocabulary',
     `Vocabulary, slice ${i} of 0–4`,
     'Vocabulary (token_embd)',
-    'One row for each of the 151,680 tokens, at the same height in all five slices.',
+    'One row for each of the 151,680 tokens, at the same height in all five slices. Rows arrive a page of 256 at a time.',
   ],
   v: (i) => [
     'Value embeddings',
@@ -487,9 +507,9 @@ const holds = {
   ],
 };
 let chosen = -1;
-function sheet({ id, size, group, here, kin, marked, share, rows, page }) {
+function sheet({ id, size, group, here, kin, marked, share, rows, page, shelved }) {
   const [kind, name, family, says] = holds[id[0]](...(id.match(/\d+/g) ?? [])),
-    others = group.members.length - 1;
+    others = group ? group.members.length - 1 : 0;
   $('stone-kind').textContent = `${kind} ╱ stone ${count(chosen + 1)} of ${count(bank.order.length)}`;
   $('stone-name').textContent = name;
   $('stone-says').textContent = says;
@@ -497,12 +517,19 @@ function sheet({ id, size, group, here, kin, marked, share, rows, page }) {
     ['Lit above', `${family}: ${count(kin[0])} stone${kin[0] > 1 ? 's' : ''}, ${weigh(kin[1])}, ${count(kin[2])} here`],
     ['Pack', id],
     ['Size', `${weigh(size)} compressed`],
-    ['Introduced', `Degree ${stages[group.stage]}`],
-    ['Status', here ? 'on this device' : 'not here yet'],
-    [
-      here ? 'Arrived' : 'Arrives',
-      `${others ? `with ${others} other${others > 1 ? 's' : ''}` : 'alone'}, ${weigh(group.size)} download`,
-    ],
+    ...(group
+      ? [
+          ['Introduced', `Degree ${stages[group.stage]}`],
+          ['Status', here ? 'on this device' : 'not here yet'],
+          [
+            here ? 'Arrived' : 'Arrives',
+            `${others ? `with ${others} other${others > 1 ? 's' : ''}` : 'alone'}, ${weigh(group.size)} download`,
+          ],
+        ]
+      : [
+          ['Introduced', 'A few pages at every degree'],
+          ['Rows here', `${count(Math.min(151680, shelved * 256))} of 151,680, in ${shelved} of 593 pages`],
+        ]),
   ];
   // Only while an answer's marks show. The share is of the recording's frame on the stones now.
   if (marked)
@@ -563,6 +590,12 @@ async function initialize() {
     ? JSON.parse(catalog.textContent)
     : await Promise.all(['./bank/index.json', './questions.json'].map(readJSON));
   if (!bank.order) throw Error('The weight index is missing its published pack order.');
+  const degrees = 1 + Math.max(...bank.groups.map((g) => g.stage));
+  stages = Array.from({ length: degrees }, (_, i) => {
+    const n = questions.filter((q) => q.stage === i).length;
+    // The last degree is the whole model: its listed questions are not what it is for.
+    return `${roman[i]} ╱ ${i === degrees - 1 ? 'Open questions' : `${n}${i ? ' new' : ''} question${n === 1 ? '' : 's'}`}`;
+  });
   if (!globalThis.caches || !globalThis.DecompressionStream)
     throw Error('Use a recent browser on HTTPS with site storage enabled.');
   // Queue cleanup behind any live model in another tab, without delaying the menu.

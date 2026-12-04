@@ -1,7 +1,8 @@
 name: Acceptance
 
-# Real inference in Chromium: all six degrees, 25 exact answers, pause, resume and free input.
-# Each run downloads the 580 MB bank from the pinned Hub revision and takes several minutes,
+# Real inference in Chromium: all eight degrees with three questions each, pause, resume, the
+# worked answer and free input. tools/browser-check.mjs with ALL=1 asks all 533 listed questions.
+# Each run downloads the 582 MB bank from the pinned Hub revision and takes several minutes,
 # so it follows only changes to the site or its check, or a manual run.
 on:
   workflow_dispatch:
@@ -20,9 +21,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  six-degrees:
+  every-degree:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -33,7 +34,7 @@ jobs:
           python3 tools/prepare.py
           npm install --no-save --package-lock=false playwright@1.62.1
           npx playwright install --with-deps --only-shell chromium
-      - name: Ask every question
+      - name: Walk the ladder
         run: |
           python3 -m http.server 8000 --bind 127.0.0.1 --directory site &
           curl -sSf --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8000/
