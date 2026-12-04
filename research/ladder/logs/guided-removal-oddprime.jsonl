@@ -1,0 +1,20 @@
+{"event": "start", "id": "oddprime", "q": "What is the only even prime number?", "tau": 0.3, "t": 0}
+{"event": "removed", "n": 103, "left": 1241, "mb": 446.03, "trials": 2, "grads": 1, "t": 9}
+{"event": "removed", "n": 155, "left": 1086, "mb": 387.87, "trials": 3, "grads": 2, "t": 12}
+{"event": "removed", "n": 1, "left": 1085, "mb": 387.6, "trials": 12, "grads": 3, "t": 20}
+{"event": "removed", "n": 2, "left": 1083, "mb": 387.08, "trials": 13, "grads": 4, "t": 24}
+{"event": "removed", "n": 4, "left": 1079, "mb": 385.9, "trials": 14, "grads": 5, "t": 27}
+{"event": "removed", "n": 7, "left": 1072, "mb": 383.94, "trials": 15, "grads": 6, "t": 31}
+{"event": "removed", "n": 11, "left": 1061, "mb": 378.8, "trials": 16, "grads": 7, "t": 36}
+{"event": "removed", "n": 17, "left": 1044, "mb": 374.0, "trials": 17, "grads": 8, "t": 42}
+{"event": "removed", "n": 13, "left": 1031, "mb": 370.37, "trials": 19, "grads": 9, "t": 50}
+{"event": "removed", "n": 20, "left": 1011, "mb": 364.66, "trials": 20, "grads": 10, "t": 58}
+{"event": "removed", "n": 7, "left": 1004, "mb": 362.78, "trials": 23, "grads": 11, "t": 67}
+{"event": "removed", "n": 1, "left": 1003, "mb": 362.51, "trials": 28, "grads": 12, "t": 77}
+{"event": "removed", "n": 1, "left": 1002, "mb": 362.25, "trials": 31, "grads": 13, "t": 87}
+{"event": "removed", "n": 1, "left": 1001, "mb": 361.99, "trials": 34, "grads": 14, "t": 98}
+{"event": "removed", "n": 1, "left": 1000, "mb": 361.73, "trials": 37, "grads": 15, "t": 110}
+{"event": "removed", "n": 1, "left": 999, "mb": 361.42, "trials": 40, "grads": 16, "t": 122}
+{"event": "removed", "n": 1, "left": 998, "mb": 361.12, "trials": 43, "grads": 17, "t": 135}
+{"event": "removed", "n": 1, "left": 997, "mb": 360.86, "trials": 46, "grads": 18, "t": 148}
+{"event": "removed", "n": 1, "left": 996, "mb": 360.55, "trials": 49, "grads": 19, "t": 162}
