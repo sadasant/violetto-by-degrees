@@ -24,7 +24,9 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # A job's permissions replace the workflow's, and this repository is private.
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
