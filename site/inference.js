@@ -122,13 +122,16 @@ async function loadModel(file) {
   }
 }
 
-export async function generate(model, q, signal, onText) {
+// `onStep(text, input, written)` reports the prompt's IDs before the model reads them, then the text
+// so far with the IDs written so far. Free text has no written IDs (see below).
+export async function generate(model, q, signal, onStep) {
   const prompt = `<|endoftext|><|im_start|>system\nYou are a helpful assistant.\nPlease reason step by step, and put your final answer within \\boxed{}.<|im_end|>\n<|im_start|>user\n${q.q}<|im_end|>\n<|im_start|>assistant\n<think>\n</think>\n\n${q.worked ? 'Solution: ' : 'The final answer is \\(\\boxed{'}`;
   const input = await model.tokenize(prompt),
     limit = q.worked ? 384 : 16;
   if (input.length + limit > 1024)
     throw Error('Please shorten the question to fit the model context.');
   const c = { text: '', finish_reason: null, logprobs: { content: [] } };
+  onStep?.('', input, []);
   try {
     await model.createCompletion({
       prompt,
@@ -139,13 +142,10 @@ export async function generate(model, q, signal, onText) {
       onData({ choices: [part] }) {
         if (signal.aborted) return;
         const tokens = part.logprobs?.content;
-        // The input to this decode step is the preceding ID, not the one just sampled.
-        const previous = c.logprobs.content.at(-1)?.id ?? input.at(-1);
         if (tokens) c.logprobs.content.push(...tokens);
-        if (part.text) {
-          c.text += part.text;
-          onText(c.text, tokens?.length ? tokens.at(-2)?.id ?? previous : null);
-        }
+        if (part.text) c.text += part.text;
+        if (part.text || tokens?.length)
+          onStep?.(c.text, input, c.logprobs.content.map((t) => t.id));
         if (part.finish_reason) c.finish_reason = part.finish_reason;
       },
       // Free text may split a UTF-8 character, which this runtime cannot report with logprobs.
@@ -168,5 +168,5 @@ export async function generate(model, q, signal, onText) {
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
     exact = Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('') === q.digest;
   }
-  return { c, exact, promptTail: input.at(-1) };
+  return { c, exact, input };
 }

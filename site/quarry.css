@@ -25,22 +25,16 @@
 [hidden] {
   display: none !important;
 }
+/* The page is one window: nothing scrolls it, so the stones never move under the writing. */
 body {
   margin: 0;
-  min-height: 100vh;
-  min-height: 100svh;
+  height: 100vh;
+  height: 100svh;
+  min-height: 340px;
   isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-}
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -3;
-  pointer-events: none;
-  background: var(--paper) url(./assets/quarry-ground.svg) center / 100% 100% no-repeat;
 }
 #field {
   position: fixed;
@@ -49,21 +43,6 @@ body::after {
   height: 100%;
   z-index: -2;
   pointer-events: none;
-}
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    #0004,
-    transparent 18%,
-    transparent 54%,
-    #0006 75%,
-    var(--paper) 100%
-  );
 }
 header,
 main {
@@ -77,8 +56,27 @@ footer {
   gap: 12px;
 }
 header {
+  align-items: flex-start;
   padding-top: max(15px, env(safe-area-inset-top));
-  text-shadow: 0 1px 6px #050505;
+}
+/* The plan of the quarry, and how many of its stones are here. */
+.plan {
+  margin: 6px 0 0;
+  width: clamp(150px, 15vw, 216px);
+}
+#map {
+  display: block;
+  width: 100%;
+  background: #000c;
+  outline: 1px solid #46473f;
+}
+#count {
+  margin-top: 5px;
+  text-align: right;
+  font: 11px/1.4 var(--mono);
+  letter-spacing: 0.035em;
+  color: var(--pencil);
+  text-shadow: 0 0 5px #000, 0 0 5px #000;
 }
 .signature {
   display: flex;
@@ -92,7 +90,8 @@ header {
 .folio,
 .label,
 footer,
-.credits {
+.credits,
+#stone dl {
   font: 12px/1.55 var(--mono);
 }
 .signature small,
@@ -146,20 +145,6 @@ a:focus-visible {
   text-decoration: underline;
   text-decoration-color: var(--pencil);
 }
-.hand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35em;
-  font: 19px/1.5 var(--hand);
-  text-decoration: none;
-}
-.hand::after {
-  content: '';
-  width: 14px;
-  height: 14px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b8b7ae' stroke-width='1.15' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12.6Q7 8.3 12.4 3.4M5.9 3.7l6.7-.5-.3 6.6'/%3E%3C/svg%3E")
-    center / contain no-repeat;
-}
 h1,
 h2,
 p {
@@ -169,7 +154,8 @@ h1,
 h2 {
   font-weight: normal;
 }
-h1 {
+h1,
+#stone h2 {
   font: clamp(34px, 4.6vw, 70px)/1.16 var(--hand);
   letter-spacing: -0.045em;
   text-wrap: balance;
@@ -179,65 +165,62 @@ h1:focus {
   outline: none;
 }
 main {
+  position: relative; /* Holds a stone's sheet. */
+  /* The writing keeps one height in every state, so the ground above it stays where it is.
+     What does not fit scrolls inside its own column. */
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  height: clamp(300px, 42vh, 400px);
+  height: clamp(300px, 42svh, 400px);
   padding-bottom: max(15px, env(safe-area-inset-bottom));
-  text-shadow: 0 1px 5px #090909;
 }
-.aisle {
-  flex: 1 0 100px;
-  display: grid;
-  place-items: center;
+/* A pencil leader from the writing to the stone: above the stones, beneath the words. */
+#leader {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
   pointer-events: none;
 }
-#impression {
-  position: relative;
-  max-width: min(76vw, 38rem);
-  padding: 2px 15px 4px;
-  text-align: center;
-  overflow-wrap: anywhere;
-  text-shadow: 0 0 3px black, 0 0 10px black, 0 0 18px black;
-  background: radial-gradient(ellipse, #000e 25%, transparent 73%);
+#leader polyline {
+  fill: none;
+  stroke: #b7b6ac;
+  stroke-dasharray: 3 4;
 }
-#edition {
-  display: block;
-  font: 10px/1.6 var(--mono);
-  color: var(--secondary-ink);
-  letter-spacing: .09em;
-  text-transform: uppercase;
+#leader circle {
+  fill: none;
+  stroke: #d8d6cc;
 }
-#lettering {
-  font: clamp(27px, 4vw, 54px)/1.22 var(--hand);
+/* One line of live writing. Its end stays in view; room above and below keeps tall strokes whole. */
+h1.writing {
+  display: flex;
+  justify-content: flex-end;
+  white-space: nowrap;
+  overflow-x: clip;
+  padding-block: 0.3em;
+  margin-block: -0.3em;
 }
-#impression::after {
-  content: '';
-  position: absolute;
-  inset: auto -18px 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #a3a39b 30%, #d1cec2 63%, transparent);
+h1.writing span {
+  flex: none;
+  min-width: 100%;
 }
-.leader {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  height: 1px;
-  background: repeating-linear-gradient(90deg,#b7b6ac 0 3px,transparent 3px 6px) left / calc(100% - 9px) 1px no-repeat;
-  transform-origin: 0 50%;
+h1.writing.more {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 2.6em);
+  mask-image: linear-gradient(90deg, transparent, #000 2.6em);
 }
-.leader::after {
-  content: '';
-  position: absolute;
-  right: -9px;
-  top: -8.5px;
-  width: 18px;
-  height: 18px;
-  border: 1px solid #b7b6ac;
-  border-radius: 50%;
-}
-.leaf {
+.leaf,
+#stone {
   display: grid;
   grid-template-columns: minmax(250px, 1.04fr) minmax(300px, 0.96fr);
-  align-items: end;
   gap: clamp(22px, 6vw, 100px);
-  padding: 24px 0 16px;
+}
+.leaf {
+  grid-template-rows: minmax(0, 1fr); /* Both columns begin where the stones end. */
+  flex: 1;
+  min-height: 0;
+  padding: 24px 0 12px;
 }
 .folio {
   color: var(--pencil);
@@ -247,45 +230,35 @@ main {
   max-width: 36em;
   text-wrap: pretty;
 }
-#line {
+#line,
+#stone-says {
   margin-top: 0.6em;
   font-size: 17px;
   color: var(--secondary-ink);
 }
-#status,
-#render-note {
-  font-size: 14px;
+.label {
   color: var(--pencil);
-  margin-top: 0.35em;
+  margin-bottom: 4px;
+}
+/* Under the question: progress, then one line on what the stones show now. */
+.entry > .label:not(.folio) {
+  max-width: 76ch;
+  margin: 0.7em 0 0;
 }
 #status:empty {
   display: none;
 }
-body:has(#survey:not([hidden]))::before {
-  background: linear-gradient(
-    180deg,
-    #0004,
-    transparent 20%,
-    transparent 44%,
-    #0007 63%,
-    #000d 82%,
-    var(--paper)
-  );
-}
-#survey {
-  margin: 0;
-  text-align: left;
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.2em;
   color: var(--secondary-ink);
 }
-#survey:disabled {
-  cursor: default;
-}
-#survey:enabled {
+#survey {
+  min-height: 0;
+  padding-block: 13px;
+  margin-block: -13px;
   text-decoration: underline;
-}
-.label {
-  color: var(--pencil);
-  margin-bottom: 4px;
 }
 .choice {
   display: flex;
@@ -317,51 +290,113 @@ footer {
   letter-spacing: 0.035em;
   font-size: 11px;
 }
-.ledger {
+#notes-open {
+  min-height: 0;
+  padding-block: 19px 8px; /* A full touch target that stays inside the window. */
+  margin-block: -19px -8px;
+  letter-spacing: inherit;
+  text-decoration: underline;
+}
+/* The answer takes the room its column has left, and scrolls there. In a window too small for
+   the rest, each column scrolls by itself. */
+.entry {
+  overflow: hidden auto;
+  padding-bottom: 13px; /* Room for the replay button's touch target. */
+}
+.action {
+  position: relative; /* Holds the hidden label of the question box when the column scrolls. */
   display: flex;
-  align-items: center;
-  gap: 11px;
+  flex-direction: column;
+  overflow: hidden auto;
 }
-.ticks {
-  font-size: 16px;
-  color: #777971;
+.action > * {
+  flex: none;
 }
-.ticks .on {
-  color: #f5f1e5;
+.action > button {
+  align-self: flex-start;
 }
 #answer {
-  margin: 0 0 16px;
-  max-height: min(40vh, 16em);
+  flex: 0 1 auto;
+  min-height: 3.1em;
+  margin: 0 0 14px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 19px;
 }
-#answer.more {
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 2.6em), transparent);
-  mask-image: linear-gradient(#000 calc(100% - 2.6em), transparent);
+/* A scrolling box fades out at whichever end more writing lies beyond. */
+:is(#answer, .leaf).more {
+  --down: 1.7em;
+}
+:is(#answer, .leaf).less {
+  --up: 1.7em;
+}
+:is(#answer, .leaf):is(.more, .less) {
+  --fade: linear-gradient(transparent, #000 var(--up, 0px), #000 calc(100% - var(--down, 0px)), transparent);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
 }
 #shelf-open {
   text-align: left;
 }
+/* Without the 3D view there is no stone to tap. */
+#field[hidden] ~ main #hint {
+  display: none;
+}
+/* One stone's sheet lies over the writing, in the same two columns. */
+#stone {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  align-content: start;
+  overflow: auto;
+  padding: 24px var(--edge) max(15px, env(safe-area-inset-bottom));
+  background: var(--paper);
+}
+#stone h2 {
+  font-size: clamp(30px, 3.6vw, 54px);
+}
+#stone dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 16px;
+  margin: 0;
+  color: var(--secondary-ink);
+}
+#stone dt {
+  color: var(--pencil);
+}
+#stone dd {
+  margin: 0;
+}
+#stone nav {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+#stone .minor {
+  margin-left: auto;
+}
+/* A long line of live writing must not widen its column, or a phone zooms the page out. */
+.entry,
 .action {
   min-width: 0;
 }
-/* A soft patch of dark paper behind each block of text keeps stone edges out of the words. */
-.entry,
-.action {
+/* The camera keeps the stones above the writing. Only the signature stands over them, on a soft
+   patch of dark paper. */
+.signature {
   position: relative;
 }
-.entry::before,
-.action::before {
+.signature::before {
   content: '';
   position: absolute;
-  inset: -30px max(-38px, calc(6px - var(--edge))) -18px;
+  inset: -4px max(-22px, calc(4px - var(--edge)));
   z-index: -1;
   pointer-events: none;
   background: var(--paper);
   opacity: 0.8;
-  filter: blur(22px);
+  filter: blur(13px);
 }
 textarea {
   display: block;
@@ -370,12 +405,18 @@ textarea {
   background: var(--paper);
   border: 0;
   border-bottom: 1px solid #a5a59a;
-  resize: vertical;
+  resize: none;
+  field-sizing: content; /* Where supported, the box grows with a longer question. */
+  max-height: 5.6em;
   padding: 8px 6px;
 }
+#free {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
 #free button {
-  display: block;
-  margin-left: auto;
+  flex: none;
 }
 dialog {
   color: var(--ink);
@@ -419,16 +460,32 @@ dialog .close {
   clip-path: inset(50%);
 }
 @media (max-width: 680px) {
+  /* Room for the three first questions, and no more than that until the window is tall:
+     the stones get the rest. */
+  main {
+    height: clamp(min(404px, 66vh), 54vh, 480px);
+    height: clamp(min(404px, 66svh), 54svh, 480px);
+  }
   .leaf {
-    grid-template-columns: 1fr;
-    gap: 12px;
-    padding-bottom: 8px;
+    display: block;
+    overflow: hidden auto;
+    padding: 14px 0 8px;
   }
   h1 {
-    font-size: 36px;
+    font-size: min(36px, 9vw);
   }
-  #line {
+  #stone {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding-top: 14px;
+  }
+  #line,
+  #stone-says {
     font-size: 16px;
+  }
+  /* The three first questions need the hint's line. */
+  .leaf:has(#choices > :nth-child(3)) #hint {
+    display: none;
   }
   .choice,
   .action-link,
@@ -438,44 +495,46 @@ dialog .close {
   .signature span {
     font-size: 29px;
   }
-  .hand {
-    font-size: 16px;
+  .plan {
+    width: min(150px, calc(100vw - 2 * var(--edge) - 200px));
+  }
+  /* One column, which scrolls as one sheet under the stones: nothing shrinks to a slit. */
+  .entry,
+  .action,
+  #answer {
+    flex: none;
+    overflow: visible;
   }
   .label {
     margin-bottom: 1px;
   }
   #answer {
-    max-height: min(30vh, 13em);
     font-size: 17px;
-  }
-  body::before {
-    background: linear-gradient(
-      #0004,
-      transparent 15%,
-      transparent 43%,
-      #0009 64%,
-      var(--paper) 94%
-    );
   }
   dialog {
     padding: 20px;
   }
-  .ticks {
-    font-size: 13px;
-  }
 }
 @media (max-height: 510px) {
-  .aisle {
-    flex-basis: 60px;
+  main {
+    height: 62vh;
+    height: 62svh;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
   }
   .leaf {
     padding: 8px 0;
-    gap: 10px;
   }
   .entry h1 {
     font-size: 30px;
   }
+  #line {
+    font: 15px/1.4 var(--reading);
+  }
   header {
     padding-top: 4px;
+  }
+  .plan {
+    margin-top: 4px;
+    width: 124px;
   }
 }

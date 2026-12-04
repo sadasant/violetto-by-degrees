@@ -7,8 +7,8 @@ assert(url && ['static', 'bundled'].includes(mode), 'Usage: node tools/load-chec
 const bundled = mode === 'bundled';
 // Decoded bytes of everything the static entry requests, and the compressed bundled document.
 // Raise a budget only on purpose: every byte here arrives before the first question.
-const staticBudget = 150_000,
-  bundledBudget = 64_000;
+const staticBudget = 164_000,
+  bundledBudget = 65_500;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
 async function visit(prepare) {
   const context = await browser.newContext();
@@ -58,13 +58,14 @@ try {
   }
   await context.close();
 
-  // Without WebGL2 the questions and the ledger still arrive.
+  // Without WebGL2 the questions and the ledger still arrive. Both entries open the quarry on
+  // arrival, to outline the packs that are not here yet, so both say when they cannot.
   const plain = await visit((context) =>
     context.addInitScript(() => {
       HTMLCanvasElement.prototype.getContext = () => null;
     }),
   );
-  await plain.page.locator('#render-note').waitFor({ state: bundled ? 'hidden' : 'visible' });
+  await plain.page.locator('#render-note').waitFor({ state: 'visible' });
   assert.equal(await plain.page.locator('#choices button').count(), 3);
   await plain.context.close();
 
@@ -87,7 +88,7 @@ try {
     assert.equal(await back.page.locator('#choices button').count(), 1);
     assert.equal(
       await back.page.locator('#instruction').innerText(),
-      'Next degree · II · The calendar',
+      'Next: Degree II ╱ The calendar',
     );
     assert.equal(await back.page.locator('#shelf-open').isVisible(), true);
     await back.context.close();

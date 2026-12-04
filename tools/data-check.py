@@ -31,6 +31,13 @@ def check():
         key = f'v{token // 256}'
         expected = [[165224320 + 144*token, 1, 0, 144*min(256, 151680-token)]]
         if key not in packs or ranges.get(key) != expected: raise ValueError('Incorrect token row mapping: '+key)
+    # The row marks on the vocabulary slabs rely on token_embd being split into five column
+    # slices, each holding 210 of a row's 1,050 bytes for all 151,680 tokens in order, and on
+    # the output layer reusing that tensor: no other pack may hold a vocabulary-sized matrix.
+    for part in range(5):
+        if ranges.get(f'e{part}') != [[5960320 + 210*part, 151680, 1050, 210]]: raise ValueError(f'Incorrect vocabulary slice: e{part}')
+    if sorted(key for key in packs if re.fullmatch(r'e\d+', key)) != [f'e{part}' for part in range(5)]: raise ValueError('Expected five vocabulary slabs')
+    if "const vocabulary = 151680;" not in (SITE/'volume.js').read_text(): raise ValueError('volume.js no longer states the vocabulary size')
 
     ids = [q['id'] for q in questions]
     if len(set(ids)) != len(ids): raise ValueError('Duplicate question id')
