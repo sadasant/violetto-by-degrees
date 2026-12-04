@@ -17,6 +17,8 @@ Visit `http://localhost:8000` on that computer and choose a question. To visit f
 
 Preparation installs only the SHA-256-checked wllama 4.0.0 runtime. Serve `site/`, including the published `bank/index.json`. You do not need the source GGUF, local `.bin` files or a Hugging Face token. The quarry fetches missing weight bundles from the [pinned public Hugging Face release](https://huggingface.co/sadasat/violetto-by-degrees/tree/fd75a6d573e8326ffceb908154518d32f655ea6e) only after a visitor chooses a download. Each file must match the index’s size and SHA-256 before it is saved. Returning visitors reuse their completed downloads on the same site and path.
 
+Every push to `main` that changes the site publishes `site/` to GitHub Pages through `.github/workflows/pages.yml`, with the same checked runtime. The weights are not copied there; visitors still fetch them from the pinned Hub revision.
+
 ## What arrives
 
 | Degree | One offered question | New model bytes on this route | Total (decimal MB) |
