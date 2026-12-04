@@ -17,7 +17,6 @@ SITE = Path(__file__).resolve().parents[1] / 'site'
 CATALOG = ('bank/index.json', 'questions.json')
 ART = {
     'assets/NothingYouCouldDo.woff2': 'font/woff2',
-    'assets/quarry-ground.svg': 'image/svg+xml',
 }
 FONT_LICENSE = 'assets/OFL-Nothing-You-Could-Do.txt'
 INPUTS = ('index.html', 'quarry.css', 'quarry.js', 'volume.js', 'inference.js',

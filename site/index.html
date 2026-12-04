@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#090a09" />
+    <meta name="theme-color" content="#000000" />
     <meta name="robots" content="noindex" />
     <title>The byte quarry · Violetto by Degrees</title>
     <link rel="icon" href="data:," />
@@ -17,9 +17,13 @@
   </head>
   <body>
     <canvas id="field" aria-hidden="true"></canvas>
+    <svg id="leader" aria-hidden="true" hidden><polyline /><circle r="5" /></svg>
     <header>
       <div class="signature"><span>Violetto</span><small>by degrees</small></div>
-      <button id="notes-open" class="hand action-link">Field notes</button>
+      <figure class="plan">
+        <canvas id="map" aria-hidden="true"></canvas>
+        <figcaption id="count">0 stones</figcaption>
+      </figure>
     </header>
     <main>
       <section class="leaf" aria-label="Question tutorial">
@@ -27,10 +31,14 @@
           <p class="folio" id="folio">The byte quarry</p>
           <h1 id="title" tabindex="-1" aria-live="polite">Ask into the dark.</h1>
           <p id="line">A math question brings the first stones to the surface.</p>
-          <p id="status" role="status"></p>
-          <button id="survey" class="label" type="button" hidden></button>
-          <p id="render-note" hidden>
-            3D is unavailable. The ledger still follows every saved pack.
+          <p id="status" class="label" role="status"></p>
+          <p class="label key">
+            <span id="legend"></span>
+            <button id="survey" type="button" hidden>Replay the recording</button>
+          </p>
+          <p id="hint" class="label">Tap a stone to see what it holds.</p>
+          <p id="render-note" class="label" hidden>
+            3D is unavailable. The map and the ledger still follow every saved pack.
           </p>
         </div>
         <div class="action">
@@ -41,7 +49,7 @@
             <label class="sr" for="prompt">Your question for Violetto</label>
             <textarea
               id="prompt"
-              rows="2"
+              rows="1"
               maxlength="1500"
               required
               placeholder="Write your question…"
@@ -53,17 +61,27 @@
         </div>
       </section>
       <footer>
-        <span class="ledger"
-          ><span class="ticks" id="ticks" aria-hidden="true">╱ ╱ ╱ ╱ ╱ ╱</span
-          ><span id="held">0 MB here</span></span
-        >
-        <span id="count">0 stones</span>
+        <span id="held">0 MB here</span>
+        <button id="notes-open">Field notes</button>
       </footer>
+      <section id="stone" aria-label="The chosen stone" hidden>
+        <div>
+          <p class="folio" id="stone-kind"></p>
+          <h2 id="stone-name"></h2>
+          <p id="stone-says"></p>
+        </div>
+        <dl id="stone-facts"></dl>
+        <nav>
+          <button class="action-link" data-step="-1">‹ Previous in the file</button>
+          <button class="action-link" data-step="1">Next ›</button>
+          <button class="minor" data-step="0">Back to the question</button>
+        </nav>
+      </section>
       <noscript>Turn on JavaScript to download weights and run Violetto here.</noscript>
     </main>
     <dialog id="notes" aria-labelledby="notes-title">
       <form method="dialog"><button class="close" aria-label="Close notes">×</button></form>
-      <p class="folio">Field notes · the byte quarry</p>
+      <p class="folio">Field notes ╱ the byte quarry</p>
       <h2 id="notes-title">What the stone measures</h2>
       <p class="label">Last run on this device<br /><span id="diagnostic">No run recorded yet.</span></p>
       <p>
@@ -76,17 +94,38 @@
         longest side. Gaps let you see inside. Distance and height don’t mean importance.
       </p>
       <p>
-        A stone rises only after its file passes a size and SHA-256 check and is saved on this
-        device. Missing neighbors leave some stones suspended. Asking again at the same degree
-        keeps the stones in place.
+        A stone in faint outline is a pack that isn’t on this device yet. It rises into its
+        outline only after its file passes a size and SHA-256 check and is saved here. Asking
+        again at the same degree keeps the stones in place. Nothing is drawn past the model’s
+        last pack.
+      </p>
+      <p>
+        The five tallest stones hold the vocabulary: one row for each token, at the same height
+        in every slab. Violetto reads each word of your question from those rows and picks each
+        word it writes from them. Fine lines mark the rows this answer has used. A heavier line,
+        and the dotted leader from the writing, mark the token just written. On menu questions
+        each token read also opens one small stone, its page of 256 value-embedding rows. These
+        are addresses, not influence on the answer. A free answer marks only your question’s
+        rows. Stones without a mark dim while an answer’s marks show. They still take part in it.
+      </p>
+      <p>
+        Tap a stone to read what it holds. Its family stays lit while the rest stand back: one
+        layer’s feed-forward packs, every attention pack, the vocabulary slabs or the
+        value-embedding pages. The map marks the same family and rings the stone. Previous and
+        next follow the model file’s order, not the ground.
+      </p>
+      <p>
+        The map in the corner is the same quarry from straight above, with the far end on the
+        right. Lighter stones stand taller. The dot is where you stand, and its two lines are the
+        edges of what the large view shows. White marks are the stones this answer has read.
       </p>
       <p>
         Survey contours replay a native recording when the local prompt, answer and every token
         match, through stop. On a feed-forward stone, wider silver bands mean its channel group
         held more of its layer’s squared activation just before that token. A fixed silver rim
         marks packs introduced at the question’s degree. The bands aren’t live readings, confidence
-        scores or paths between stones. They fade out behind the text so you can read it; a stone
-        there is no less active. Free questions have no recording.
+        scores or paths between stones. They fade out behind the signature so you can read it; a
+        stone there is no less active. Free questions have no recording.
       </p>
       <p>
         Violetto generates each answer here. The first degree offers 21 tested questions with the
@@ -103,8 +142,8 @@
         tells you where a run stopped, not why.
       </p>
       <p class="credits">
-        <a href="https://sadas.at/writing/violetto-runs-on-core-ml/">Daniel’s notebook</a> ·
-        <a href="https://paradigma.inc/blog/limite-1b-violetto/">Violetto by Paradigma</a> ·
+        <a href="https://sadas.at/writing/violetto-runs-on-core-ml/">Daniel’s notebook</a> ╱
+        <a href="https://paradigma.inc/blog/limite-1b-violetto/">Violetto by Paradigma</a> ╱
         <a href="./assets/MODEL-LICENSE">Model license</a>
       </p>
     </dialog>
@@ -112,7 +151,7 @@
       <form method="dialog">
         <button class="close" aria-label="Close saved questions">×</button>
       </form>
-      <p class="folio">On this device · no new weights</p>
+      <p class="folio">On this device ╱ no new weights</p>
       <h2 id="shelf-title">Ask from here.</h2>
       <div id="saved-choices"></div>
     </dialog>

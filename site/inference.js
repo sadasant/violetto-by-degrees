@@ -122,21 +122,33 @@ async function loadModel(file) {
   }
 }
 
-export async function generate(model, q, signal) {
+// `onStep(text, input, written)` reports the prompt's IDs before the model reads them, then the text
+// so far with the IDs written so far. Free text has no written IDs (see below).
+export async function generate(model, q, signal, onStep) {
   const prompt = `<|endoftext|><|im_start|>system\nYou are a helpful assistant.\nPlease reason step by step, and put your final answer within \\boxed{}.<|im_end|>\n<|im_start|>user\n${q.q}<|im_end|>\n<|im_start|>assistant\n<think>\n</think>\n\n${q.worked ? 'Solution: ' : 'The final answer is \\(\\boxed{'}`;
   const input = await model.tokenize(prompt),
     limit = q.worked ? 384 : 16;
   if (input.length + limit > 1024)
     throw Error('Please shorten the question to fit the model context.');
-  let r;
+  const c = { text: '', finish_reason: null, logprobs: { content: [] } };
+  onStep?.('', input, []);
   try {
-    r = await model.createCompletion({
+    await model.createCompletion({
       prompt,
       max_tokens: limit,
       temperature: 0,
       seed: 42,
-      // Token IDs only check a menu answer against its reference. A free answer can split
-      // a multi-byte character across tokens, which the runtime cannot report token by token.
+      stream: true,
+      onData({ choices: [part] }) {
+        if (signal.aborted) return;
+        const tokens = part.logprobs?.content;
+        if (tokens) c.logprobs.content.push(...tokens);
+        if (part.text) c.text += part.text;
+        if (part.text || tokens?.length)
+          onStep?.(c.text, input, c.logprobs.content.map((t) => t.id));
+        if (part.finish_reason) c.finish_reason = part.finish_reason;
+      },
+      // Free text may split a UTF-8 character, which this runtime cannot report with logprobs.
       ...(q.digest && { n_probs: 1, logprobs: 1 }),
       cache_prompt: false,
       abortSignal: signal,
@@ -149,13 +161,12 @@ export async function generate(model, q, signal) {
     );
   }
   if (signal.aborted) throw Error('Generation stopped. Your weights are still saved.');
-  const c = r.choices[0],
-    ids = (c.logprobs?.content || []).map((t) => t.id);
+  const ids = c.logprobs.content.map((t) => t.id);
   let exact = false;
   if (q.digest && c.finish_reason === 'stop' && ids.at(-1) === 151643) {
     const bytes = new TextEncoder().encode(JSON.stringify([input, ids, c.text]));
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
     exact = Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('') === q.digest;
   }
-  return { c, exact };
+  return { c, exact, input };
 }

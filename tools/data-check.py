@@ -1,4 +1,5 @@
 """Check that the published index, questions, recordings and page copy still describe the same quarry."""
+import gzip
 import json
 import re
 from prepare import ROOT
@@ -22,6 +23,21 @@ def check():
     if sorted(bank['order']) != sorted(packs): raise ValueError('Pack order is not a permutation of the published packs')
     cells = {tuple(map(int, m.groups())) for m in (re.fullmatch(r'f(\d+)-(\d+)', key) for key in packs) if m}
     if cells != {(layer, group) for layer in range(48) for group in range(26)}: raise ValueError('Feed-forward packs do not match the recorded 48 × 26 groups')
+
+    # The live locator is only valid for contiguous pages of 256 value_embd rows.
+    # Pinned GGUF: 151,680 rows of 144 quantized bytes, starting at offset 165,224,320.
+    ranges = json.loads(gzip.decompress((ROOT/'recipe/ranges.json.gz').read_bytes()))
+    for token in range(0, 151680, 256):
+        key = f'v{token // 256}'
+        expected = [[165224320 + 144*token, 1, 0, 144*min(256, 151680-token)]]
+        if key not in packs or ranges.get(key) != expected: raise ValueError('Incorrect token row mapping: '+key)
+    # The row marks on the vocabulary slabs rely on token_embd being split into five column
+    # slices, each holding 210 of a row's 1,050 bytes for all 151,680 tokens in order, and on
+    # the output layer reusing that tensor: no other pack may hold a vocabulary-sized matrix.
+    for part in range(5):
+        if ranges.get(f'e{part}') != [[5960320 + 210*part, 151680, 1050, 210]]: raise ValueError(f'Incorrect vocabulary slice: e{part}')
+    if sorted(key for key in packs if re.fullmatch(r'e\d+', key)) != [f'e{part}' for part in range(5)]: raise ValueError('Expected five vocabulary slabs')
+    if "const vocabulary = 151680;" not in (SITE/'volume.js').read_text(): raise ValueError('volume.js no longer states the vocabulary size')
 
     ids = [q['id'] for q in questions]
     if len(set(ids)) != len(ids): raise ValueError('Duplicate question id')
