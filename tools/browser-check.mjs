@@ -115,13 +115,13 @@ const idle = () =>
     null, { timeout: 900000 },
   );
 let rest;
-// Ask and wait for the page's own verdict. The legend names an answer's rows only once the
-// answer is complete; the status names a failure.
+// Ask and wait for the page's own verdict. The last-run record says when a run has ended. The
+// legend cannot: the replay of a recording takes it over a moment after the answer is complete.
 async function ask(click, id) {
-  await page.evaluate(() => (document.getElementById('legend').textContent = ''));
+  await page.evaluate(() => (document.getElementById('diagnostic').textContent = ''));
   await click();
   await page.waitForFunction(
-    () => document.getElementById('legend').textContent.startsWith('Fine lines: ') ||
+    () => /^(Completed|Error|Storage full|Stopped by you) · /.test(document.getElementById('diagnostic').textContent) ||
       /differs|limit|Not enough|could not|Cannot|returned|incomplete|evicted/i.test(document.getElementById('status').textContent),
     null, { timeout: 300000 },
   );
@@ -147,9 +147,21 @@ try {
   assert.equal(await page.locator('#count').innerText(), '0 stones');
   assert.equal(weights().length, 0);
   assert(!requests.some((u) => /huggingface\.co|\/(runtime|traces)\//.test(u)));
+  // The first degree is small enough to arrive whole before a pause on a fast network.
+  // Let two bundles through and hold the rest until the pause, so it always lands partway.
+  const bundle = /\/bank\/[a-f0-9]{64}\.bin$/;
+  let through = 2,
+    release;
+  const paused = new Promise((resolve) => (release = resolve));
+  await context.route(bundle, async (route) => {
+    if (through-- <= 0) await paused;
+    await route.continue().catch(() => {}); // A paused download has already cancelled its request.
+  });
   await page.locator(`#choices [data-question="${first.id}"]`).click();
   await page.waitForFunction(() => document.querySelector('#count').textContent !== '0 stones');
   await page.locator('#pause').click();
+  release();
+  await context.unroute(bundle);
   await page.locator('#choices button').first().waitFor();
   assert.match(await page.locator('#status').innerText(), /Paused/);
   assert.match(await page.locator('#diagnostic').textContent(), /^Stopped by you · Degree I/);
