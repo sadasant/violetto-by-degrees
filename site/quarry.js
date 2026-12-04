@@ -452,8 +452,8 @@ $('free').onsubmit = (e) => {
   if (q) run({ id: 'free', stage: 5, worked: true, q });
 };
 
-// Any stone can be asked what it holds. Its sheet lies over the writing until it is put back,
-// and the quarry shows the stone with its family while it is open.
+// Any stone can be asked what it holds. Its sheet takes the place of the writing until it is put
+// back, and the quarry shows the stone with its family while it is open.
 const count = (n) => n.toLocaleString('en-US'),
   weigh = (n) => (n < 1e6 ? `${Math.round(n / 1e3)} kB` : mb(n));
 // By the first letter of a pack's ID and the numbers in it: its kind, its name, its family and
@@ -524,9 +524,7 @@ function sheet({ id, size, group, here, kin, marked, share, rows, page }) {
 }
 function choose(i) {
   chosen = i;
-  $('stone').hidden = i < 0;
-  // Nothing beneath the sheet takes a key or a tap.
-  for (const under of [scrolls[1], $('held').parentElement]) under.inert = i >= 0;
+  $('stone').hidden = i < 0; // The stylesheet hides the writing while a sheet is open.
   scene.select(i, sheet);
 }
 $('stone').onclick = (e) => {

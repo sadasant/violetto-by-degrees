@@ -17,14 +17,16 @@ const weights = () => requests.filter((u) => /\/bank\/[a-f0-9]{64}\.bin$/.test(u
 // pointer, so look at the picture and not at the page's own arithmetic: the chosen stone's face
 // gets lighter, and every stone outside its family gets darker.
 async function inspect(quarry) {
+  // Read from the whole window as the browser composes it. A small clip is drawn by itself and
+  // once showed stones that an opaque sheet had made the browser leave out of the window.
   const tone = async ([x, y]) => {
-    const shot = await quarry.screenshot({ clip: { x: x - 4, y: y - 4, width: 8, height: 8 } });
-    return quarry.evaluate(async (png) => {
+    const shot = await quarry.screenshot();
+    return quarry.evaluate(async ([png, x, y]) => {
       const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
       const c = new OffscreenCanvas(8, 8).getContext('2d');
-      c.drawImage(image, 0, 0);
+      c.drawImage(image, 4 - x, 4 - y);
       return c.getImageData(0, 0, 8, 8).data.reduce((n, v, i) => n + (i % 4 < 3 ? v : 0), 0) / 192;
-    }, shot.toString('base64'));
+    }, [shot.toString('base64'), x, y]);
   };
   const sheet = quarry.locator('#stone'),
     pack = () => quarry.locator('#stone-facts dt:text-is("Pack") + dd').innerText(),
@@ -44,7 +46,7 @@ async function inspect(quarry) {
   assert.match(first, /^(core|[adev]\d+|f\d+-\d+)$/);
   assert((await tone(left)) > rest[0] + 12, 'The stone under the pointer lights up');
   assert((await tone(right)) < rest[1], 'A stone of another family stands back');
-  assert.equal(await quarry.locator('.leaf').evaluate((leaf) => leaf.inert), true);
+  assert.equal(await quarry.locator('.leaf').isVisible(), false, 'The sheet takes the place of the writing');
   await quarry.mouse.click(...right);
   await quarry.waitForFunction((first) => !document.getElementById('stone-facts').innerText.includes(first), first);
   assert((await tone(right)) > rest[1] + 12, 'The second stone lights up in its turn');
@@ -55,7 +57,7 @@ async function inspect(quarry) {
   assert.deepEqual(await still(), ground, 'A sheet must not move the writing or scroll the page');
   await quarry.getByRole('button', { name: 'Back to the question' }).click();
   await sheet.waitFor({ state: 'hidden' });
-  assert.equal(await quarry.locator('.leaf').evaluate((leaf) => leaf.inert), false);
+  assert.equal(await quarry.locator('.leaf').isVisible(), true);
   for (const [i, point] of [left, right].entries())
     assert(Math.abs((await tone(point)) - rest[i]) < 2, 'Putting the sheet back restores the quarry');
   await quarry.mouse.click(...left);
