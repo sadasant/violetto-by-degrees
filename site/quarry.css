@@ -8,7 +8,7 @@
   --ink: #e9e7df;
   --pencil: #a09f96;
   --secondary-ink: #b8b7ae;
-  --paper: #090a09;
+  --paper: #000;
   --hand: Notebook, cursive;
   --reading: Georgia, 'Times New Roman', serif;
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -58,10 +58,10 @@ body::before {
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    #090a0959,
+    #0004,
     transparent 18%,
     transparent 54%,
-    #090a0966 75%,
+    #0006 75%,
     var(--paper) 100%
   );
 }
@@ -179,9 +179,58 @@ h1:focus {
   outline: none;
 }
 main {
-  margin-top: 16vh;
   padding-bottom: max(15px, env(safe-area-inset-bottom));
   text-shadow: 0 1px 5px #090909;
+}
+.aisle {
+  flex: 1 0 100px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+#impression {
+  position: relative;
+  max-width: min(76vw, 38rem);
+  padding: 2px 15px 4px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 3px black, 0 0 10px black, 0 0 18px black;
+  background: radial-gradient(ellipse, #000e 25%, transparent 73%);
+}
+#edition {
+  display: block;
+  font: 10px/1.6 var(--mono);
+  color: var(--secondary-ink);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+#lettering {
+  font: clamp(27px, 4vw, 54px)/1.22 var(--hand);
+}
+#impression::after {
+  content: '';
+  position: absolute;
+  inset: auto -18px 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #a3a39b 30%, #d1cec2 63%, transparent);
+}
+.leader {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: 1px;
+  background: repeating-linear-gradient(90deg,#b7b6ac 0 3px,transparent 3px 6px) left / calc(100% - 9px) 1px no-repeat;
+  transform-origin: 0 50%;
+}
+.leader::after {
+  content: '';
+  position: absolute;
+  right: -9px;
+  top: -8.5px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid #b7b6ac;
+  border-radius: 50%;
 }
 .leaf {
   display: grid;
@@ -215,11 +264,11 @@ main {
 body:has(#survey:not([hidden]))::before {
   background: linear-gradient(
     180deg,
-    #090a0959,
+    #0004,
     transparent 20%,
     transparent 44%,
-    #090a0970 63%,
-    #090a09dd 82%,
+    #0007 63%,
+    #000d 82%,
     var(--paper)
   );
 }
@@ -262,7 +311,7 @@ body:has(#survey:not([hidden]))::before {
   color: var(--secondary-ink);
 }
 footer {
-  border-top: 1px solid #aba99b41;
+  background: linear-gradient(to right, #c7c5bd var(--saved, 0%), #aba99b41 0) left top / 100% 1px no-repeat;
   padding-top: 10px;
   color: var(--pencil);
   letter-spacing: 0.035em;
@@ -339,7 +388,7 @@ dialog {
   overflow: auto;
 }
 dialog::backdrop {
-  background: #090a09b3;
+  background: #000b;
 }
 dialog h2 {
   font: 31px/1.25 var(--hand);
@@ -399,15 +448,12 @@ dialog .close {
     max-height: min(30vh, 13em);
     font-size: 17px;
   }
-  main {
-    margin-top: 10vh;
-  }
   body::before {
     background: linear-gradient(
-      #090a0959,
+      #0004,
       transparent 15%,
       transparent 43%,
-      #090a099c 64%,
+      #0009 64%,
       var(--paper) 94%
     );
   }
@@ -419,8 +465,8 @@ dialog .close {
   }
 }
 @media (max-height: 510px) {
-  main {
-    margin-top: 18px;
+  .aisle {
+    flex-basis: 60px;
   }
   .leaf {
     padding: 8px 0;

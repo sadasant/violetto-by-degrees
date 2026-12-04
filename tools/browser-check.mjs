@@ -59,7 +59,15 @@ try {
   assert.deepEqual(weights(), beforePause);
   // Unfinished requests may legitimately be retried; count duplicates from resume.
   requests.length = 0;
-  await ask('#choices [data-question=oddprime]');
+  await Promise.all([
+    page.waitForFunction(
+      () => !document.getElementById('impression').hidden &&
+        document.getElementById('edition').textContent === 'Live · read stone V0' &&
+        document.getElementById('lettering').textContent === '2' && !document.getElementById('pause').hidden,
+      null, { timeout: 180000 },
+    ),
+    ask('#choices [data-question=oddprime]'),
+  ]);
   assert.equal(await page.locator('#title').innerText(), '2');
   const survey = page.locator('#survey');
   await survey.filter({ hasText: 'Before “2”' }).waitFor();
@@ -82,6 +90,8 @@ try {
   await ask('#choices [data-question=days]');
   await survey.filter({ hasText: 'Before “7”' }).waitFor();
   await survey.filter({ hasText: 'Before stop' }).waitFor();
+  // The input to the stop step is ID 568 (V2), not the emitted ID 151643 (V592).
+  assert.match(await page.locator('#edition').textContent(), /Recorded .*read stone V2$/);
   await page.getByRole('button', { name: /Replay survey contours/ }).click();
   await survey.filter({ hasText: 'Before “7”' }).waitFor();
   for (const id of ['half', 'hours', 'outfits']) await ask(`#choices [data-question=${id}]`);
@@ -120,9 +130,9 @@ try {
     await page.evaluate(async (choice) => {
       const { Wllama } = await import('./runtime/wllama.js');
       const complete = Wllama.prototype.createCompletion;
-      Wllama.prototype.createCompletion = () => {
+      Wllama.prototype.createCompletion = ({ onData }) => {
         Wllama.prototype.createCompletion = complete;
-        return { choices: [choice] };
+        onData({ choices: [choice] });
       };
     }, { text, finish_reason });
     await page.locator('#prompt').fill('Show your working.');

@@ -150,10 +150,9 @@ const levels = Float32Array.from({ length: 256 }, (_, byte) => {
 const vertex = `#version 300 es
 precision highp float;
 in vec2 patchUV; in vec3 origin, extent, survey; in float birth, tint;
-uniform vec2 lens; uniform float now;
+uniform mat3 projection; uniform vec3 eye; uniform float now;
 out vec2 local, uv; out float pigment, tone, distanceInk;
 flat out vec3 marks;
-const vec3 eye=vec3(-.45,3.35,-8.4);
 void main(){
   marks=survey;
   float t=smoothstep(0.,1.,now-birth);
@@ -168,15 +167,17 @@ void main(){
   uv=axis==0?material.zy:axis==1?material.xz:material.xy;
   tone=axis==1?mix(.014,.105,side):axis==0?mix(.047,.067,side):.027;
   distanceInk=1./(1.+.017*max(0.,p.z)); pigment=tint;
-  vec3 d=p-eye; float z=d.z+.032*d.y;
-  gl_Position=vec4((d.x-.023*d.z)*lens.x,(d.y-.032*d.z)*lens.y+.12*z,z*1.0008-.12,z);
-  if(base.y+extent.y<=0.)gl_Position=vec4(2.,2.,2.,1.);
+  vec3 clip=projection*(p-eye);
+  gl_Position=vec4(clip.xy,clip.z*1.0008-.12,clip.z);
+  if(base.y+extent.y<=0. || (eye[axis]>=base[axis] && eye[axis]<=base[axis]+extent[axis]))
+    gl_Position=vec4(2.,2.,2.,1.);
 }`;
 const fragment = `#version 300 es
 precision highp float;
 in vec2 local,uv; in float pigment,tone,distanceInk;
 flat in vec3 marks;
-uniform sampler2D plate; uniform float nib,pass; uniform vec4 calm[2]; out vec4 color;
+uniform bool cutaway;
+uniform sampler2D plate; uniform float nib,pass; uniform vec4 calm[2],stroke; out vec4 color;
 float hash(vec2 p){
   vec3 v=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
   v+=dot(v,v.yzx+19.19);return fract((v.x+v.y)*v.z);
@@ -192,8 +193,14 @@ void main(){
   float grain=texture(plate,uv*.139+pigment).r;
   vec2 edge=min(local,1.-local)/max(fwidth(local),vec2(.00001));
   float lip=1.-smoothstep(.08*nib,nib,min(edge.x,edge.y));
+  if(cutaway){
+    float ink=.19+tone+.26*grain+.44*lip;
+    color=vec4(ink,ink*.996,ink*.965,.76);return;
+  }
   float cut=max(0.,grain-.41);
   float s=tone*(.50+1.22*grain)*(.76+.38*pigment)+cut*.70;
+  // Up to six gray levels of reflected light on the near faces, beneath the survey ink.
+  s+=(6./255.)*smoothstep(.42,1.,distanceInk)*(1.-lip);
   float rim=mix(.65,1.,smoothstep(.12,.84,max(local.y,1.-local.x)));
   if(max(marks.x,marks.y)>0.){
     vec2 p=uv*.78+vec2(pigment*19.7,pigment*31.3);
@@ -209,8 +216,15 @@ void main(){
     s=mix(s,.59+.24*grain+tone,silver*smoothstep(.8,2.,min(edge.x,edge.y)));
   }
   s+=lip*rim*(.30+.78*grain+.27*pigment);
-  s=mix(.055,s,distanceInk);
-  if(marks.z>0.)s=max(s,lip*rim*(.58+.27*distanceInk));
+  s*=distanceInk;
+  if(marks.z==stroke.w)s=max(s,lip*rim*(.58+.27*distanceInk));
+  // A fresh piece of writing crosses this question's mask, never a later cached degree.
+  // During a recording, register only stones with energy in the incoming frame.
+  if(marks.z<=stroke.z && (stroke.w<0. || marks.y>0.)){
+    float dy=abs((gl_FragCoord.y-stroke.x)/nib+(grain-.45)*1.6);
+    float line=1.-smoothstep(.32,1.55,dy);
+    s=max(s,(.32+.48*smoothstep(.32,.54,grain))*stroke.y*line);
+  }
   color=vec4(s,s*.996,s*.965,1.);
 }`;
 
@@ -279,13 +293,17 @@ function renderer(canvas, packs, touch, bank) {
     gl.vertexAttribPointer(a, n, gl.FLOAT, false, stride * 4, offset * 4);
     gl.vertexAttribDivisor(a, 1);
   }
-  const lens = gl.getUniformLocation(stone, 'lens'),
+  const projection = gl.getUniformLocation(stone, 'projection'),
+    eye = gl.getUniformLocation(stone, 'eye'),
+    stroke = gl.getUniformLocation(stone, 'stroke'),
+    cutaway = gl.getUniformLocation(stone, 'cutaway'),
     nib = gl.getUniformLocation(stone, 'nib'),
     pass = gl.getUniformLocation(stone, 'pass'),
     quiet = gl.getUniformLocation(stone, 'calm'),
     time = gl.getUniformLocation(stone, 'now');
   gl.useProgram(stone);
   gl.enable(gl.DEPTH_TEST);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
   const layers = []; // Matching formats let WebGL copy depth as well as ink, even on tiled GPUs.
   let count = 0,
     reuse = false;
@@ -321,7 +339,7 @@ function renderer(canvas, packs, touch, bank) {
       const measured = ink && p.cell >= 0 && p.stage <= ink.stage;
       instances[offset + 8] = levels[measured ? (ink.before?.[p.cell] ?? 0) : 0];
       instances[offset + 9] = levels[measured ? ink.after[p.cell] : 0];
-      instances[offset + 10] = p.stage === ink?.stage ? 1 : 0;
+      instances[offset + 10] = p.stage;
     }
     if (list.length) gl.bufferSubData(gl.ARRAY_BUFFER, 0, instances, 0, list.length * stride);
     return list.length;
@@ -331,19 +349,45 @@ function renderer(canvas, packs, touch, bank) {
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, mask, gl.NEAREST);
   }
-  return (births, dirty, now, dpr, ink, calm) => {
+  return (births, dirty, now, dpr, ink, calm, mark) => {
     const { width: w, height: h } = canvas;
     const inkAndDepth = gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT;
     gl.viewport(0, 0, w, h);
-    gl.uniform2f(lens, (1.55 * h) / w, 1.55);
+    // Widen the field instead of bending the faces: a pack still looks like a cuboid.
+    const aspect = w / h, narrow = Math.max(0, Math.min(1, (1 - aspect) / .5));
+    const focal = Math.min(1.55, 1.72 * aspect);
+    const X = focal / aspect, Y = focal + .12 * .032, skew = -.023 * X, tilt = .12 - .032 * focal;
+    const eyeY = 3.35 + 5.2 * narrow, eyeZ = -8.4 - 7.6 * narrow;
+    gl.uniformMatrix3fv(projection, false, [X, 0, 0, 0, Y, .032, skew, tilt, 1]);
+    gl.uniform3f(eye, -.45, eyeY, eyeZ);
+    const age = mark ? Math.min(1, Math.max(0, (now - mark.start) / .64)) : 1;
+    let baseline = 0;
+    if (mark && !mark.line.hidden) {
+      const field = canvas.getBoundingClientRect(), box = mark.line.getBoundingClientRect();
+      baseline = (field.bottom - box.bottom) * h / field.height;
+      if (mark.target) {
+        // Project the real pack center with exactly the same eye and matrix as its faces.
+        const [x, y, z] = mark.target, dy = y - eyeY, dz = z - eyeZ, depth = .032 * dy + dz;
+        const dx = field.left + (1 + (X * (x + .45) + skew * dz) / depth) * field.width / 2 - (box.left + box.right) / 2;
+        const down = field.top + (1 - (Y * dy + tilt * dz) / depth) * field.height / 2 - box.bottom;
+        mark.leader.style.width = `${Math.hypot(dx, down)}px`;
+        mark.leader.style.transform = `rotate(${Math.atan2(down, dx)}rad)`;
+      }
+    }
+    gl.uniform4f(stroke, baseline, 1 - age * age, age < 1 ? mark.stage : -1, ink?.stage ?? -1);
     gl.uniform1f(nib, 1.24 * dpr);
     gl.uniform1f(time, now);
     gl.uniform4fv(quiet, calm);
     const t = ink ? Math.max(0, Math.min(1, (now - ink.start) / ink.duration)) : 1;
     gl.uniform1f(pass, t * t * (3 - 2 * t));
-    if (dirty) {
+    const lookup = mark && Number.isFinite(births[mark.index]);
+    if (dirty || (reuse && mark)) {
       const present = frontToBack.filter((p) => Number.isFinite(births[p.i]));
-      const settled = touch && !ink ? present.filter((p) => now >= births[p.i] + 1) : [];
+      if (lookup) {
+        const i = present.findIndex((p) => p.i === mark.index);
+        [present[0], present[i]] = [present[i], present[0]];
+      }
+      const settled = touch && !ink && !mark ? present.filter((p) => now >= births[p.i] + 1) : [];
       // A single small burst is cheaper to draw directly. Beyond it the same hundreds of
       // stones would be redrawn every frame until the last new stone clears the ground.
       reuse =
@@ -364,6 +408,16 @@ function renderer(canvas, packs, touch, bank) {
       gl.clear(inkAndDepth);
     }
     if (count) gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, count);
+    if (lookup && !mark.line.hidden) {
+      // Only the hidden part of the lookup (instance zero).
+      gl.depthFunc(gl.GREATER);
+      gl.enable(gl.BLEND);
+      gl.uniform1i(cutaway, 1);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, 1);
+      gl.uniform1i(cutaway, 0);
+      gl.disable(gl.BLEND);
+      gl.depthFunc(gl.LESS);
+    }
     if (reuse) copy(layers[1].fb, null, gl.COLOR_BUFFER_BIT, w, h);
   };
 }
@@ -376,6 +430,7 @@ export function quarry(canvas, bank, text = []) {
     touch = matchMedia('(pointer: coarse)').matches;
   let gpu,
     ink,
+    mark,
     frame = 0,
     until = 0,
     dirty = true;
@@ -430,14 +485,14 @@ export function quarry(canvas, bank, text = []) {
       dirty = true;
     }
     if (ink) measure();
-    gpu(births, dirty, ms / 1000, dpr, ink, calm);
+    gpu(births, dirty, ms / 1000, dpr, ink, calm, mark);
     dirty = false;
     if (ms / 1000 < until || (ink && ms / 1000 < ink.start + ink.duration)) request();
   }
   new ResizeObserver(request).observe(canvas);
   document.addEventListener('visibilitychange', request);
   // The contours follow the text when it grows, moves or scrolls over them.
-  const follow = () => ink && request();
+  const follow = () => (ink || mark) && request();
   const moved = new ResizeObserver(follow);
   for (const block of text) moved.observe(block);
   addEventListener('scroll', follow, { passive: true });
@@ -464,5 +519,17 @@ export function quarry(canvas, bank, text = []) {
     dirty = true;
     request();
   }
-  return { reveal, contour };
+  function strike(stage, line, input) {
+    const id = Number.isInteger(input) ? `v${Math.floor(input / 256)}` : null;
+    const index = id && gpu ? packs.findIndex((p, i) => p.id === id && Number.isFinite(births[i]) && bank.groups[p.bundle].stage <= stage) : -1;
+    const pack = packs[index], target = pack?.pos.map((v, i) => v + pack.dim[i] / 2);
+    const leader = line?.querySelector('.leader');
+    if (leader) leader.hidden = !target;
+    if (pack && mark?.index !== index) dirty = true;
+    mark = line ? { stage, line, leader, target, index, start: performance.now() / 1000 } : null;
+    if (mark) until = Math.max(until, mark.start + .64);
+    request();
+    return pack?.id;
+  }
+  return { reveal, contour, strike };
 }

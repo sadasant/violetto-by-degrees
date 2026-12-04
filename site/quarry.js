@@ -58,8 +58,9 @@ function ledger(instant = false) {
   if (here.length) scene ??= quarry($('field'), bank, reading);
   scene?.reveal(saved, instant);
   $('held').textContent = `${mb(bytes(here))} of ${mb(bytes(bank.groups))} here`;
-  $('count').textContent =
-    `${here.reduce((s, g) => s + g.members.length, 0).toLocaleString('en-US')} stones`;
+  const stones = here.reduce((s, g) => s + g.members.length, 0);
+  $('count').textContent = `${stones.toLocaleString('en-US')} stones`;
+  $('count').closest('footer').style.setProperty('--saved', `${100 * stones / bank.order.length}%`);
   $('ticks').replaceChildren(
     ...stages.map((_, i) => {
       const mark = document.createElement('span');
@@ -199,20 +200,28 @@ function resumeCaption() {
     );
 }
 
-const survey = $('survey');
+const survey = $('survey'), impression = $('impression');
+function imprint(edition, text, stage, input) {
+  $('lettering').textContent = text;
+  impression.hidden = false;
+  const pack = scene?.strike(stage, impression, input);
+  $('edition').textContent = pack ? `${edition} · read stone ${pack.toUpperCase()}` : edition;
+}
 let recording, frameTimer;
 function clearSurvey() {
   recording?.abort();
   clearTimeout(frameTimer);
   survey.hidden = true;
   survey.onclick = null;
+  impression.hidden = true;
+  scene?.strike();
   scene?.contour();
 }
 $('field').addEventListener('webglcontextlost', clearSurvey);
 
 // Fetch only the matched question's native recording. Neither the file nor its timing
 // participates in generation; a new question can interrupt the fetch or the replay.
-async function showSurvey(q, tokens) {
+async function showSurvey(q, tokens, promptTail) {
   recording = new AbortController();
   const { signal } = recording;
   const frameSize = 48 * 26;
@@ -244,10 +253,14 @@ async function showSurvey(q, tokens) {
           ? 'answer formatting'
           : `“${piece}”`;
     scene.contour(k ? frame(k - 1) : null, frame(k), q.stage, (interval * 0.65) / 1000);
+    imprint(`Recorded ${k + 1}/${tokens.length}`, last ? '[stop]' : piece || '[space]', q.stage,
+      k ? tokens[k - 1].id : promptTail);
     survey.disabled = true;
     survey.textContent = `Survey contours · Recorded ${k + 1}/${tokens.length} · Before ${label}`;
     frameTimer = setTimeout(() => {
       if (!last) return show(k + 1);
+      impression.hidden = true;
+      scene.strike();
       survey.textContent = `Replay survey contours · ${tokens.length} recorded tokens`;
       survey.disabled = false;
     }, interval);
@@ -341,7 +354,17 @@ async function run(q) {
     controller = new AbortController();
     $('pause').textContent = 'Stop generation';
     $('pause').hidden = false;
-    const { c, exact } = await generate(slice.model, q, controller.signal);
+    const { c, exact, promptTail } = await generate(slice.model, q, controller.signal, (text, input) => {
+      // Only the newest line is typeset in the aisle. Verify and retain the unmodified output.
+      // Don't print a pending TeX box command as if “boxed” were part of the answer.
+      const visible = q.worked ? text.replace(/\\boxed\{([^{}]*)$/, '$1').replace(/\\(?:boxed)?$/, '') : text.split('}')[0];
+      const line = readable(visible).split('\n').at(-1), tail = Array.from(line);
+      const lettering = tail.length > 32 ? '…' + tail.slice(-30).join('') : line;
+      if (lettering && (impression.hidden || $('lettering').textContent !== lettering))
+        imprint('Live', lettering, q.stage, input);
+    });
+    impression.hidden = true;
+    scene?.strike();
     const stopped = c.finish_reason === 'stop';
     const short = stopped && !q.worked && c.text.match(/^([^}]+)\}\\\)\.?$/)?.[1];
     const result = stopped && !short && boxed(c.text);
@@ -364,8 +387,10 @@ async function run(q) {
         ? 'Generated here; this differs from the reference.'
         : 'Generated on this device.';
     record(`Completed · ${step}`);
-    if (exact && !$('field').hidden) void showSurvey(q, c.logprobs.content);
+    if (exact && !$('field').hidden) void showSurvey(q, c.logprobs.content, promptTail);
   } catch (e) {
+    impression.hidden = true;
+    scene?.strike();
     if (step)
       record(
         `${controller?.signal.aborted ? 'Stopped by you' : e.name === 'QuotaExceededError' ? 'Storage full' : 'Error'} · ${step}`,
