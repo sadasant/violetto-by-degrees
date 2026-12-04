@@ -1,6 +1,6 @@
 # The ladder: how Violetto was cut into eight downloads
 
-This is the record of how the site's eight degrees were found, checked and shipped. It is written so each step can be repeated and explained, mistakes included. Scripts are in this folder, raw logs in [`logs/`](logs/), and the questions in [`evidence/ladder-questions.csv`](../../evidence/ladder-questions.csv).
+This is the record of how the site's eight degrees were found, checked and shipped. It is written so each step can be repeated and explained, mistakes included. Scripts are in this folder, raw logs in [`logs/`](logs/), and the questions in [`evidence/ladder-questions.csv`](../../evidence/ladder-questions.csv). What I think it means, and where that goes past the evidence, is in [`analysis.md`](analysis.md).
 
 ## Result
 
@@ -160,7 +160,7 @@ With the shared strip of each feed-forward layer priced in, learning went to 46 
 
 **What worked.** Start from the mask of experiment 8, which had margin to spare, and let the native bench remove packs until no single pack can go while the margin stays at 0.3 or more ([`rung0.py`](rung0.py)). 672 native trials, six minutes.
 
-**Result.** 58.3 MB of network in 98 packs: 16 attention layers, 52 channel groups and 30 shared strips. With the 2.0 MB file header and 5.5 MB for 22 pages of token rows, that is the 65.8 MB first degree. It is the smallest found, not a proven minimum. Smaller packs, or a question with an easier answer, could go lower.
+**Result.** 58.3 MB of network in 98 packs: 16 attention layers, 52 channel groups and 30 shared strips. They touch 35 of the 48 layers, from the first to the last. With the 2.0 MB file header and 5.5 MB for 22 pages of token rows, that is the 65.8 MB first degree. It is the smallest found, not a proven minimum. Smaller packs, or a question with an easier answer, could go lower.
 
 ### 10. Growing the ladder
 
@@ -181,6 +181,7 @@ The network sizes include the 2.0 MB header and no vocabulary.
 
 - **Learning beats joining, again.** Rung 6 was learned for 200 questions and answers 462. Rung 7 adds 125 MB by joining in a mask tuned for other questions, and gains 21.
 - **A bigger download is not a superset of answers.** 16 questions that rung 2 answers are wrong again on rung 3, and 40 answered lower down are wrong on rung 4. This is why the page asks a question with the weights of the degree that lists it.
+- **A rung does not reliably hold the questions it was learned for.** On the real file rung 3 holds 1 of its 8 targets, rung 4 holds 13 of 20, rung 5 holds 47 of 60 and rung 6 holds 174 of 200. The repair step of rung 3 added 42 packs and gave up. Each rung still answers many questions that were never targets: 288 of rung 6's 462. Learning steers a mask toward a region of questions and does not pin down which ones.
 - **No rung belongs to one kind of question.** Arithmetic, comparison, counting and parity all appear among the new questions of every degree from II to VII.
 
 **A memory lesson.** The float32 checkpoint is 4.1 GB on an 8 GB machine. With the bench's copy of the model in shared memory, or a browser tab open, the machine re-read weights from disk on every step and learning ran two to eight times slower.
