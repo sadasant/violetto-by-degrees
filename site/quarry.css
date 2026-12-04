@@ -343,15 +343,18 @@ footer {
 #field[hidden] ~ main #hint {
   display: none;
 }
-/* One stone's sheet lies over the writing, in the same two columns. */
+/* One stone's sheet takes the place of the writing, in the same two columns. The writing keeps
+   its room but is not shown, so the sheet needs no paper of its own: an opaque box over the
+   canvas can make a browser leave part of the quarry undrawn. */
 #stone {
   position: absolute;
   inset: 0;
-  z-index: 1;
   align-content: start;
   overflow: auto;
   padding: 24px var(--edge) max(15px, env(safe-area-inset-bottom));
-  background: var(--paper);
+}
+main:has(#stone:not([hidden])) > :not(#stone) {
+  visibility: hidden;
 }
 #stone h2 {
   font-size: clamp(30px, 3.6vw, 54px);
