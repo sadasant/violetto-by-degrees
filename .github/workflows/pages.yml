@@ -1,0 +1,43 @@
+name: Pages
+
+# Publishes site/ as it stands on main. The weights stay on the Hub at their pinned revision, so
+# the page is the static files plus the runtime that tools/prepare.py installs and checks.
+# Turn Pages on once under Settings → Pages → Source: GitHub Actions.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - tools/prepare.py
+      - .github/workflows/pages.yml
+
+permissions:
+  contents: read
+
+# Let a deployment in progress finish; the next one replaces it.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the runtime and check the data
+        run: |
+          python3 tools/prepare.py
+          python3 tools/data-check.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
