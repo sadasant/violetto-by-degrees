@@ -1,0 +1,39 @@
+{"event": "phase", "home": "A", "phase": "home", "masks": 1, "questions": 36, "t": 3}
+{"event": "phase done", "home": "A", "phase": "home", "t": 29}
+{"event": "phase", "home": "B", "phase": "home", "masks": 1, "questions": 26, "t": 29}
+{"event": "phase done", "home": "B", "phase": "home", "t": 47}
+{"event": "phase", "home": "A", "phase": "join", "masks": 1, "questions": 36, "t": 48}
+{"event": "phase done", "home": "A", "phase": "join", "t": 72}
+{"event": "phase", "home": "B", "phase": "join", "masks": 1, "questions": 26, "t": 72}
+{"event": "phase done", "home": "B", "phase": "join", "t": 89}
+{"event": "phase", "home": "A", "phase": "upto", "masks": 47, "questions": 18, "t": 90}
+{"event": "phase done", "home": "A", "phase": "upto", "t": 464}
+{"event": "phase", "home": "B", "phase": "upto", "masks": 47, "questions": 13, "t": 464}
+{"event": "phase done", "home": "B", "phase": "upto", "t": 741}
+{"event": "phase", "home": "A", "phase": "without", "masks": 41, "questions": 36, "t": 741}
+{"event": "phase done", "home": "A", "phase": "without", "t": 1388}
+{"event": "phase", "home": "B", "phase": "without", "masks": 44, "questions": 26, "t": 1388}
+{"event": "phase done", "home": "B", "phase": "without", "t": 1902}
+{"event": "phase", "home": "A", "phase": "with", "masks": 41, "questions": 36, "t": 1902}
+{"event": "phase done", "home": "A", "phase": "with", "t": 2550}
+{"event": "phase", "home": "B", "phase": "with", "masks": 44, "questions": 26, "t": 2550}
+{"event": "phase done", "home": "B", "phase": "with", "t": 3058}
+{"event": "phase", "home": "A", "phase": "minus", "masks": 171, "questions": 36, "t": 3058}
+{"event": "phase done", "home": "A", "phase": "minus", "t": 5762}
+{"event": "phase", "home": "B", "phase": "minus", "masks": 218, "questions": 26, "t": 5762}
+{"event": "phase done", "home": "B", "phase": "minus", "t": 8305}
+{"event": "done", "t": 8305}
+{"event": "repair", "blamed_from_b": ["a15", "a17", "a29", "a36", "a9"], "blamed_from_a": ["a14"], "only_a": ["a14", "a18", "a20", "a22", "a24", "a27", "a38", "a8"], "only_b": ["a15", "a17", "a21", "a23", "a29", "a36", "a9"], "t": 0}
+{"event": "repair surveyed", "name": "join again", "net_mb": 261.52, "exact": 337, "t": 218}
+{"event": "repair surveyed", "name": "minus blamed, both", "net_mb": 248.21, "exact": 296, "t": 430}
+{"event": "repair surveyed", "name": "minus blamed, from B", "net_mb": 250.48, "exact": 327, "t": 644}
+{"event": "repair surveyed", "name": "minus blamed, from A", "net_mb": 259.26, "exact": 339, "t": 854}
+{"event": "repair surveyed", "name": "minus not blamed, from B", "net_mb": 257.09, "exact": 326, "t": 1068}
+{"event": "repair surveyed", "name": "minus not blamed, from A", "net_mb": 246.04, "exact": 274, "t": 1278}
+{"event": "repair surveyed", "name": "minus a9", "net_mb": 259.35, "exact": 342, "t": 1506}
+{"event": "repair surveyed", "name": "minus a14", "net_mb": 259.26, "exact": 339, "t": 1719}
+{"event": "repair surveyed", "name": "minus a15", "net_mb": 259.35, "exact": 340, "t": 1933}
+{"event": "repair surveyed", "name": "minus a17", "net_mb": 259.26, "exact": 328, "t": 2151}
+{"event": "repair surveyed", "name": "minus a29", "net_mb": 259.26, "exact": 327, "t": 2363}
+{"event": "repair surveyed", "name": "minus a36", "net_mb": 259.35, "exact": 333, "t": 2582}
+{"event": "repair done", "t": 2582}

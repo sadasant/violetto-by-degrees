@@ -58,6 +58,12 @@ class Gated:
         margins, top = self.score(prompt, ref)
         margins.sum().backward()
         return margins.detach(), top, self.attn.grad.clone(), self.ffn.grad.clone()
+    def attribute_at(self, prompt, ref, tick):
+        """The same, for the margin of one answer token only."""
+        for g in (self.attn, self.ffn): g.grad = None
+        margins, top = self.score(prompt, ref)
+        margins[tick].backward()
+        return margins.detach(), top, self.attn.grad.clone(), self.ffn.grad.clone()
 
 if __name__ == '__main__':
     t = time.time(); g = Gated(load()); print('loaded', round(time.time() - t, 1), flush=True)
