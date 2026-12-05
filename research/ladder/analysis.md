@@ -62,3 +62,11 @@ It is one small model and 532 templated questions on arithmetic, comparison, cou
 3. **A second search.** Learn the ladder again with the questions in another order, and compare which packs each degree holds. Large overlap would mean the seams belong to the model. Small overlap would mean they belong to the search.
 4. **A different first question.** The 58.3 MB floor is for one question with an answer copied from its prompt. A question that needs a computed answer may have a higher floor, and the difference is itself a measurement.
 5. **A runtime that skips zeros.** Until then the ladder saves download time only.
+
+## Added on 5 December: two sites
+
+The day after, I ran one experiment this page did not plan: two sites that each learn a mask for one kind of question on top of degree I, and a centre that combines them. The record is in [`sites.md`](sites.md). It changes three things said above.
+
+- **A mask can belong to one kind of question.** The ladder's rungs did not, because they were learned from a mix of kinds. A mask learned from 20 arithmetic questions answers 155 of the pool's 184 arithmetic questions and 30 of its 186 comparison and parity questions.
+- **Joining masks is not as bad as the ladder made it look.** The join of two specialists answers 337 questions at 261.5 MB. One mask learned on both sets answers 335 at 237.0 MB. Joining cost 9% more bytes and no compute.
+- **The second search of item 3 is partly done.** The same 20 questions with another random seed gave a mask of the same size, within 0.2 MB, and the same speciality. The two masks share two thirds of their packs, and the part they share answers nothing alone. The size of a mask and what it is good at belong to the model. Which packs it holds belongs in part to the search. Another order of questions is still untested.
