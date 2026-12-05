@@ -1,6 +1,6 @@
 # The ladder: how Violetto was cut into eight downloads
 
-This is the record of how the site's eight degrees were found, checked and shipped. It is written so each step can be repeated and explained, mistakes included. Scripts are in this folder, raw logs in [`logs/`](logs/), and the questions in [`evidence/ladder-questions.csv`](../../evidence/ladder-questions.csv). What I think it means, and where that goes past the evidence, is in [`analysis.md`](analysis.md).
+This is the record of how the site's eight degrees were found, checked and shipped. It is written so each step can be repeated and explained, mistakes included. Scripts are in this folder, raw logs in [`logs/`](logs/), and the questions in [`evidence/ladder-questions.csv`](../../evidence/ladder-questions.csv). What I think it means, and where that goes past the evidence, is in [`analysis.md`](analysis.md). One experiment that came after the ladder, two sites that each learn their own mask and a centre that combines them, is in [`sites.md`](sites.md).
 
 ## Result
 
