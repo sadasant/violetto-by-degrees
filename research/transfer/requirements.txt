@@ -1,0 +1,6 @@
+# What the experiment ran on, with Python 3.14 on 4 CPU cores and 8 GB. No GPU.
+torch==2.15.0
+transformers==5.26.0
+numpy==2.5.5
+tokenizers==0.23.3
+huggingface_hub==2.6.0
