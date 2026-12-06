@@ -16,6 +16,9 @@ it. Four things are new:
 - **The many routes to one answer are not spare weight**, and a single pack cannot be given a subject (sections 6
   and 7).
 
+**What followed.** [`map.md`](map.md) asks the one-way result of every kind of question in the pool, with twelve more
+wordings. It holds, and it is rare: three wordings of twenty bring another.
+
 ## Words used here
 
 - **Wording, mask, degree I**: as in `README.md`.
