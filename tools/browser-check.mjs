@@ -133,11 +133,14 @@ async function ask(click, id) {
   assert.deepEqual(await ground(), rest, 'An answer must not move the writing or scroll the page');
 }
 const fromMenu = (id) => ask(() => page.locator(`#choices [data-question="${id}"]`).click(), id);
-const fromList = (id) =>
-  ask(async () => {
-    await page.locator('#shelf-open').click();
-    await page.locator(`#saved-choices [data-question="${id}"]`).click();
-  }, id);
+// The list is folded by kind. The kind last asked is already open.
+const pickFromList = async (id) => {
+  await page.locator('#shelf-open').click();
+  const kind = page.locator('#saved-choices details', { has: page.locator(`[data-question="${id}"]`) });
+  if (!(await kind.evaluate((fold) => fold.open))) await kind.locator('summary').click();
+  await kind.locator(`[data-question="${id}"]`).click();
+};
+const fromList = (id) => ask(() => pickFromList(id), id);
 try {
   await page.goto(base.href);
   await page.locator('#choices button').first().waitFor();
@@ -304,8 +307,7 @@ try {
 
   // A smaller question must reopen its exact mask even after the complete bank was cached.
   const beforeReplay = weights();
-  await page.locator('#shelf-open').click();
-  await page.locator(`#saved-choices [data-question="${first.id}"]`).click();
+  await pickFromList(first.id);
   await page.getByText('Opening Violetto on this device…', { exact: true }).waitFor();
   await page.reload();
   await page.locator('#shelf-open').waitFor();

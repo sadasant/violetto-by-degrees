@@ -8,8 +8,12 @@ const bundled = mode === 'bundled';
 // Decoded bytes of everything the static entry requests, and the compressed bundled document.
 // Raise a budget only on purpose: every byte here arrives before the first question.
 // Raised once, for the ladder: 533 questions with a SHA-256 each, and 593 vocabulary pages in the index.
-const staticBudget = 258_000,
-  bundledBudget = 98_500;
+// Raised again, for the kind of each question and the list folded by kind: 22 KB as text, 2.2 KB compressed.
+// And for the walks, between routes and on a change of kind, which repeat the quarry down the aisle:
+// 13 KB as text, 2.7 KB compressed. And for an answer's marks, which come and go gradually, and their rows
+// drawn as hair fissures: 4.1 KB as text.
+const staticBudget = 296_000,
+  bundledBudget = 103_300;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
 async function visit(prepare) {
   const context = await browser.newContext();

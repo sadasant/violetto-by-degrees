@@ -4,6 +4,11 @@ import { quarry } from './volume.js';
 const $ = (id) => document.getElementById(id),
   mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
 let stages; // One name per degree, from how many questions it adds.
+let kinds; // Every kind of question: its listed questions, and the first degree with more than half of them.
+let lastKind; // The kind last asked stays open in the list.
+let asked; // The kind of the question last asked: where along the aisle the eye stands.
+let routes; // Once asked for: per kind, one set of the network's packs that answered it alone.
+let routeAt = -1; // The route the quarry shows, if any.
 const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const top = () => stages.length - 1;
 const reading = document.querySelectorAll('.entry, .action'); // The stones stay above these.
@@ -80,6 +85,30 @@ function choice(parent, q, cost) {
   return b;
 }
 const tested = () => questions.filter((q) => !missing(q.stage).length);
+const arrivals = (stage) => [...kinds.values()].filter((k) => k.arrives === stage).sort((a, b) => b.all.length - a.all.length);
+// A degree is labelled by the kinds it completes past half: the three with the most questions, by name.
+function label(stage) {
+  const names = arrivals(stage).map((k) => k.name),
+    rest = names.length - 3;
+  if (!names.length) return '';
+  const shown = rest > 1 ? names.slice(0, 3) : names;
+  return `Now mostly here: ${
+    rest > 1
+      ? `${shown.join(', ')} and ${rest} more kinds`
+      : shown.length > 1
+        ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`
+        : shown[0]
+  }.`;
+}
+// One new question from each of the kinds this degree adds most to. A kind that has had a single
+// answer so far cannot show that the question was read, so it is not put forward.
+function samples(stage, n) {
+  const fresh = questions.filter((q) => q.stage === stage),
+    open = fresh.filter((q) => !q.only),
+    count = (kind) => open.filter((q) => q.kind === kind).length,
+    first = [...new Set(open.map((q) => q.kind))].sort((a, b) => count(b) - count(a)).map((kind) => open.find((q) => q.kind === kind));
+  return (first.length ? first : fresh).slice(0, n);
+}
 function menu() {
   const next = stages.findIndex((_, i) => missing(i).length);
   const first = next === 0,
@@ -88,6 +117,7 @@ function menu() {
   list.replaceChildren();
   $('instruction').hidden = full; // The headline and the question box already say it.
   $('shelf-open').hidden = tested().length < 2;
+  $('route-open').hidden = first;
   $('free').hidden = !full;
   if (first) {
     const starters = questions.filter((q) => q.stage === 0).slice(0, 3);
@@ -97,7 +127,7 @@ function menu() {
   } else if (!full) {
     // The newest questions first, then the way up.
     $('instruction').textContent = `New at degree ${roman[next - 1]}`;
-    for (const q of questions.filter((q) => q.stage === next - 1).slice(0, 2)) choice(list, q);
+    for (const q of samples(next - 1, 3)) choice(list, q, q.kind).classList.add('sample');
     const more = questions.filter((q) => q.stage === next).length;
     const raise = choice(
       list,
@@ -111,15 +141,49 @@ function menu() {
     raise.firstChild.append(far);
   }
   if (!first) {
-    const ready = tested();
-    $('shelf-open').textContent = `All ${ready.length} questions`;
-    $('saved-choices').replaceChildren();
-    for (const stage of [...new Set(ready.map((q) => q.stage))].reverse()) {
+    const ready = tested(),
+      here = full ? top() : next - 1,
+      shelf = $('saved-choices');
+    $('shelf-open').textContent = `All ${ready.length} questions, by kind`;
+    shelf.replaceChildren();
+    // The kinds that are mostly here, newest degree first, then those with only a few questions so far.
+    const groups = [];
+    for (let stage = here; stage >= 0; stage--) groups.push([`Mostly here since degree ${roman[stage]}`, arrivals(stage)]);
+    groups.push(['A few so far ╱ most at a later degree', [...kinds.values()].filter((k) => k.arrives > here)]);
+    for (const [title, members] of groups) {
+      const present = members
+        .map((k) => [k, k.all.filter((q) => q.stage <= here)])
+        .filter(([, list]) => list.length)
+        .sort((a, b) => b[1].length - a[1].length);
+      if (!present.length) continue;
       const heading = document.createElement('h3');
       heading.className = 'folio';
-      heading.textContent = stages[stage];
-      $('saved-choices').append(heading);
-      for (const q of ready.filter((q) => q.stage === stage)) choice($('saved-choices'), q);
+      heading.textContent = title;
+      shelf.append(heading);
+      for (const [k, list] of present) {
+        const fold = document.createElement('details'),
+          summary = document.createElement('summary'),
+          row = document.createElement('span'), // Not every browser lays a summary out as a row.
+          name = document.createElement('span'),
+          share = document.createElement('small');
+        fold.dataset.kind = k.name;
+        fold.open = k.name === lastKind;
+        fold.ontoggle = () => fold.open && (lastKind = k.name);
+        name.textContent = k.name[0].toUpperCase() + k.name.slice(1);
+        share.textContent = `${list.length} of ${k.all.length}`;
+        row.append(name, share);
+        summary.append(row);
+        fold.append(summary);
+        const only = list.at(-1).only; // The one answer of every question of the kind that is here.
+        if (only) {
+          const note = document.createElement('p');
+          note.className = 'label';
+          note.textContent = `Every answer listed so far is “${only}”. An exact answer here doesn’t show that the question was read.`;
+          fold.append(note);
+        }
+        for (const q of list) choice(fold, q);
+        shelf.append(fold);
+      }
     }
   }
 }
@@ -213,7 +277,7 @@ function resumeCaption() {
     caption(
       `Degree ${stages[stages.findIndex((_, i) => missing(i).length) - 1]}`,
       `${tested().length} question${tested().length === 1 ? '' : 's'} so far.`,
-      `Of ${questions.length} tested, on these weights alone.`,
+      `Of ${questions.length} tested, on these weights alone. ${label(stages.findIndex((_, i) => missing(i).length) - 1)}`.trim(),
     );
   else
     caption(
@@ -274,10 +338,10 @@ async function showSurvey(q, tokens, input) {
           ? 'a formatting token'
           : `“${piece}”`;
     scene.contour(k ? frame(k - 1) : null, frame(k), q.stage, (interval * 0.65) / 1000);
-    // The heavier row is the token this frame comes just before.
+    // The bright row is the token this frame comes just before.
     scene.read([...input, ...tokens.slice(0, k + 1).map((t) => t.id)], q.stage, true);
     survey.hidden = true;
-    key(`Heavy line: the row of ${label}, ${k + 1} of ${tokens.length}. Silver bands: recorded activity before it.`);
+    key(`Bright line: the row of ${label}, ${k + 1} of ${tokens.length}. Silver bands: recorded activity before it.`);
     frameTimer = setTimeout(() => {
       if (!last) return show(k + 1);
       scene.read([...input, ...tokens.map((t) => t.id)], q.stage);
@@ -298,20 +362,33 @@ async function run(q) {
     return;
   }
   clearSurvey();
+  leaveRoute();
+  if (q.kind) lastKind = q.kind;
   if ($('shelf').open) $('shelf').close();
   $('choices').replaceChildren();
-  $('free').hidden = $('shelf-open').hidden = $('answer').hidden = true;
+  $('free').hidden = $('shelf-open').hidden = $('route-open').hidden = $('answer').hidden = true;
   $('status').textContent = '';
   $('instruction').textContent = '';
   const consent = missing(q.stage),
     cost = bytes(consent);
+  // A question of another kind stands further along the aisle, or back. The quarry walks one length
+  // of itself to it and shows on the way one route for that kind, when one was measured.
+  const names = [...kinds.keys()],
+    turn = !cost && q.kind && asked && q.kind !== asked ? (names.indexOf(q.kind) > names.indexOf(asked) ? 1 : -1) : 0,
+    way = turn ? routes?.find((r) => r.kind === q.kind) : null,
+    walking = turn && scene?.pass(way?.on, turn);
+  if (q.kind) {
+    asked = q.kind;
+    loadRoutes(); // For the next change of kind. Without them the walk shows no route.
+  }
   caption(
     `Degree ${stages[q.stage]}`,
-    cost ? 'The quarry is rising.' : 'The stones are still.',
+    cost ? 'The quarry is rising.' : walking ? 'The quarry walks by.' : 'The stones are still.',
     q.id === 'raise' ? `Bringing degree ${roman[q.stage]} here.` : q.q,
   );
   restKey();
   if (cost) key('A stone rises when its pack is checked and saved here.');
+  else if (walking && way) key(`On the way, heavier edges: one route for ${q.kind}.`);
   $('title').focus({ preventScroll: true });
   function phase(label) {
     step = `Degree ${stages[q.stage].split(' ╱ ')[0]} · ${label}`;
@@ -400,7 +477,7 @@ async function run(q) {
       if (line) write(line);
       // Before the first token these are the prompt's rows. Free text reports no IDs of its own.
       const picked = written.length > 0;
-      if (picked) key('Heavy line: the row of the token just written.');
+      if (picked) key('Bright line: the row of the token just written.');
       scene?.read([...input, ...written], q.stage, picked, picked && pen.isConnected ? pen : null);
     });
     $('title').removeAttribute('aria-busy');
@@ -460,7 +537,10 @@ $('pause').onclick = () => {
   $('pause').hidden = true;
   $('status').textContent = 'Stopping…';
 };
-$('shelf-open').onclick = () => $('shelf').showModal();
+$('shelf-open').onclick = () => {
+  $('shelf').showModal();
+  $('saved-choices').querySelector('[open]')?.scrollIntoView({ block: 'nearest' });
+};
 $('notes-open').onclick = () => {
   const previous = readRecord();
   if (previous) $('diagnostic').textContent = previous;
@@ -549,6 +629,68 @@ function sheet({ id, size, group, here, kin, marked, share, rows, page, shelved 
     ),
   );
 }
+// The routes: research/defrag/routes.py writes them from masks measured on the native bench.
+let loading;
+// Asked for when first needed, not on arrival: a first visit pays for nothing it may not use.
+const loadRoutes = () =>
+  (loading ??= readJSON('./routes.json').then(
+    (list) =>
+      (routes = list.map((r) => {
+        const bits = Uint8Array.from(atob(r.bits), (c) => c.charCodeAt(0));
+        return { ...r, on: Uint8Array.from(bank.order, (_, j) => (bits[j >> 3] >> (j & 7)) & 1) };
+      })),
+    () => (loading = undefined), // Without the network now. Ask again next time.
+  ));
+function leaveRoute() {
+  if (routeAt < 0) return false;
+  routeAt = -1;
+  scene.walk(routes, -1);
+  document.querySelector('.leaf').classList.remove('route');
+  $('route').hidden = true;
+  return true;
+}
+// Show route `i`, or none with -1. From one route to another the quarry walks by, forward or back.
+async function showRoute(i, dir = 1) {
+  if (busy) return;
+  if (i < 0) {
+    if (leaveRoute()) resumeCaption();
+    return;
+  }
+  if (!(await loadRoutes())) {
+    $('status').textContent = 'The routes could not be loaded. They need the network once.';
+    return;
+  }
+  if (busy) return; // A question was asked while the routes were on their way.
+  if (i === Infinity) i = Math.max(0, routes.findIndex((r) => r.kind === lastKind)); // Begin at the kind last asked.
+  if (routeAt < 0) clearSurvey(); // An answer's marks and a route would dim each other's stones.
+  routeAt = i;
+  const r = routes[i],
+    [stones, size, here] = openScene().walk(routes, i, dir);
+  document.querySelector('.leaf').classList.add('route');
+  $('route').hidden = false;
+  $('status').textContent = '';
+  caption(
+    `Route ${i + 1} of ${routes.length} ╱ one that works`,
+    r.kind[0].toUpperCase() + r.kind.slice(1),
+    `These ${count(stones)} stones, ${mb(size)}, answered ${r.own[0]} of ${r.own[1]} of this kind with the rest of the network absent.${
+      r.also.length ? ` Also ${r.also.map(([kind, a, n]) => `${a} of ${n} of ${kind}`).join(' and ')}.` : ''
+    } ${count(here)} of them are here.`,
+  );
+  key('Heavier edges: the stones on this route. The rest stand back.');
+}
+$('route-open').onclick = () => showRoute(Infinity);
+$('route').onclick = (e) => {
+  const step = e.target.dataset.walk;
+  if (step) showRoute(+step ? (routeAt + +step + routes.length) % routes.length : -1, +step); // Past the last is the first.
+};
+addEventListener('keydown', (e) => {
+  if (routeAt < 0 || chosen >= 0 || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape') showRoute(-1);
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    const step = e.key === 'ArrowRight' ? 1 : -1;
+    showRoute((routeAt + step + routes.length) % routes.length, step);
+  }
+});
 function choose(i) {
   chosen = i;
   $('stone').hidden = i < 0; // The stylesheet hides the writing while a sheet is open.
@@ -590,6 +732,15 @@ async function initialize() {
     ? JSON.parse(catalog.textContent)
     : await Promise.all(['./bank/index.json', './questions.json'].map(readJSON));
   if (!bank.order) throw Error('The weight index is missing its published pack order.');
+  kinds = new Map();
+  for (const q of questions) {
+    if (!kinds.has(q.kind)) kinds.set(q.kind, { name: q.kind, all: [] });
+    kinds.get(q.kind).all.push(q);
+  }
+  // Questions are listed by degree, so the middle one marks the degree that passes half.
+  for (const k of kinds.values()) k.arrives = k.all[k.all.length >> 1].stage;
+  // Along the aisle the kinds stand in the order they arrive, as the routes do.
+  kinds = new Map([...kinds].sort(([, a], [, b]) => a.arrives - b.arrives || b.all.length - a.all.length));
   const degrees = 1 + Math.max(...bank.groups.map((g) => g.stage));
   stages = Array.from({ length: degrees }, (_, i) => {
     const n = questions.filter((q) => q.stage === i).length;

@@ -57,6 +57,12 @@
             ><button class="action-link">Ask Violetto</button>
           </form>
           <button id="shelf-open" class="minor action-link" hidden>Ask from the saved questions</button>
+          <button id="route-open" class="minor action-link" hidden>Walk the routes</button>
+          <nav id="route" hidden>
+            <button class="action-link" data-walk="-1">‹ Previous route</button>
+            <button class="action-link" data-walk="1">Next ›</button>
+            <button class="minor" data-walk="0">Back to the questions</button>
+          </nav>
           <button id="pause" class="minor" hidden>Pause download</button>
         </div>
       </section>
@@ -97,13 +103,26 @@
         A stone in faint outline is a pack that isn’t on this device yet. It rises into its
         outline only after its file passes a size and SHA-256 check and is saved here. Asking
         again at the same degree keeps the stones in place. Nothing is drawn past the model’s
-        last pack.
+        last pack, except while a route shows or the quarry walks by.
+      </p>
+      <p>
+        Walk the routes gives a heavier edge to one set of the network’s packs that answered a kind of
+        question with every other pack of the network absent. It is a route that works, not the
+        only one: a second search for the same kind agrees on about half of the megabytes. It is
+        not what runs when you ask. A question is answered with its degree’s weights, and most
+        of a route arrives over several degrees. The vocabulary and the value-embedding pages were
+        all present when a route was measured, so they keep their ordinary ink. While a route
+        shows, the quarry repeats down the aisle: the same stones again, each time with the next
+        route. Next and previous walk one length of it, to where you stood. Asking a question of
+        another kind walks one length too: forward to a kind that arrives later, back to an earlier
+        one. The stretch ahead shows that kind’s route on the way, when one was measured, and the
+        stones are as they were when you stand.
       </p>
       <p>
         The five tallest stones hold the vocabulary: one row for each token, at the same height
         in every slab. A slab is solid only at the heights whose rows are here. They arrive a page
         of 256 at a time, with the questions that use them. Violetto reads each word of your question from those rows and picks each
-        word it writes from them. Fine lines mark the rows this answer has used. A heavier line,
+        word it writes from them. Hairlines mark the rows this answer has used. A brighter one, with another just above and below it,
         and the dotted leader from the writing, mark the token just written. On menu questions
         each token read also opens one small stone, its page of 256 value-embedding rows. These
         are addresses, not influence on the answer. A free answer marks only your question’s
@@ -133,6 +152,12 @@
         adds the packs a few more tested questions need. The first degree answers one. A question
         is asked with the weights of the degree that introduced it, even when more are here:
         added weights can change an answer.
+      </p>
+      <p>
+        The tested questions come in kinds, such as sums or the least of three numbers. A kind is
+        mostly here from the first degree that answers more than half of its listed questions,
+        and a degree is described by the kinds it brings that far. Where every answer of a kind
+        listed so far is the same word, the list says so: writing that word needs no reading.
       </p>
       <p>
         The full bank is 581.9 MB, plus the runtime. Allow another 670 MB of site storage for a

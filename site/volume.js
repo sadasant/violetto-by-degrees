@@ -152,12 +152,16 @@ const levels = Float32Array.from({ length: 256 }, (_, byte) => {
 
 const vertex = `#version 300 es
 precision highp float;
-in vec2 patchUV; in vec3 origin, extent, survey; in float birth, tint, kind, lit;
-uniform mat3 projection; uniform vec3 eye; uniform float now;
-out vec2 local, uv; out float pigment, tone, distanceInk;
-flat out vec3 marks, role;
+in vec2 patchUV; in vec3 origin, extent, survey; in float birth, tint, kind, lit, way;
+uniform mat3 projection; uniform vec3 eye; uniform float now, shift, lap, tile, veil;
+out vec2 local, uv; out float pigment, tone, distanceInk, haze;
+flat out vec3 marks, role; flat out float routed;
 void main(){
   marks=survey;
+  // The quarry again, shift further down the aisle: the same stones seen by an eye that far back.
+  // Each copy carries one bit of way: whether the stone is on the route that copy shows.
+  // The vocabulary, the value pages and the core are read on every route: they carry 32, and keep their ink.
+  vec3 e=eye; e.z-=shift; routed=way>=32.?-1.:mod(floor(way/exp2(tile)),2.);
   // A pack that is not on this device was never born: it stands at full size, in outline.
   bool absent=birth>1e8;
   float t=absent?1.:smoothstep(0.,1.,now-birth);
@@ -165,24 +169,29 @@ void main(){
   // At most one face per axis is visible from the fixed eye, even while a stone rises past it.
   int axis=gl_VertexID/6; local=patchUV;
   role=vec3(absent?9.:kind,axis==1?0.:1.,lit);
-  float side=step(base[axis]+extent[axis]*.5,eye[axis]);
+  float side=step(base[axis]+extent[axis]*.5,e[axis]);
   vec3 corner=axis==0?vec3(side,local.y,local.x):axis==1?vec3(local.x,side,local.y):vec3(local,side);
   vec3 p=base+extent*corner;
   p.y=max(0.,p.y); vec3 material=vec3(p.x,origin.y+p.y-base.y,p.z);
   if(axis!=1)local.y=(p.y-base.y)/extent.y;
   uv=axis==0?material.zy:axis==1?material.xz:material.xy;
   tone=axis==1?mix(.014,.105,side):axis==0?mix(.047,.067,side):.027;
-  distanceInk=1./(1.+.017*max(0.,p.z)); pigment=tint;
-  vec3 clip=projection*(p-eye);
-  gl_Position=vec4(clip.xy,clip.z*1.0008-.12,clip.z);
-  if(base.y+extent.y<=0. || (eye[axis]>=base[axis] && eye[axis]<=base[axis]+extent[axis]))
+  float z=p.z+shift;
+  distanceInk=1./(1.+.017*max(0.,z)); pigment=tint;
+  // Past the second copy the stone leaves the page. A copy that is not the near one arrives through veil.
+  haze=(1.-smoothstep(1.2*lap,2.*lap,z))*(shift>0.?veil:1.);
+  vec3 clip=projection*(p-e);
+  // Copies never share a depth of ground, so each keeps the depth it has at home: far ones stay inside the range.
+  gl_Position=vec4(clip.xy,clip.z*1.0008-.12*(shift>0.?clip.z/(clip.z-shift):1.),clip.z);
+  if(base.y+extent.y<=0. || (e[axis]>=base[axis] && e[axis]<=base[axis]+extent[axis]))
     gl_Position=vec4(2.,2.,2.,1.);
 }`;
 const fragment = `#version 300 es
 precision highp float;
-in vec2 local,uv; in float pigment,tone,distanceInk;
-flat in vec3 marks,role;
-uniform sampler2D plate,strata; uniform float nib,pass,degree,fresh,picking,rows[64]; uniform int rowCount;
+in vec2 local,uv; in float pigment,tone,distanceInk,haze;
+flat in vec3 marks,role; flat in float routed;
+uniform sampler2D plate,strata; uniform float nib,pass,degree,hush,picking,routing; uniform vec2 rows[72]; uniform int rowCount;
+uniform vec2 ground;
 uniform vec4 calm; out vec4 color;
 float hash(vec2 p){
   vec3 v=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
@@ -203,8 +212,12 @@ void main(){
     // Not on this device yet: construction lines, and a little dark over what stands behind.
     float e=.5*lip*(.4+.6*grain)*distanceInk*distanceInk;
     e=role.z>1.?1.6-1.6*smoothstep(.3*nib,2.4*nib,min(edge.x,edge.y)):role.z>0.?lip*.7:e*(1.-.6*picking);
+    // A route is shown: its stones that are not here keep a firmer line, the rest a fainter one.
+    bool on=routing>0.&&picking==0.&&routed>0.;
+    if(routing>0.&&picking==0.&&routed>=0.)e=mix(e,on?max(e,(1.-smoothstep(.3*nib,1.9*nib,min(edge.x,edge.y)))*.95*distanceInk):e*.3,routing);
+    e*=haze*mix(1.,smoothstep(ground.x-6.*nib,ground.x+40.*nib,gl_FragCoord.y),ground.y);
     float a=clamp(e,.2,1.);
-    color=vec4(vec3(.6,.598,.58)*e/a,a);return;
+    color=vec4(vec3(.6,.598,.58)*e/a,a*smoothstep(0.,.3,haze));return;
   }
   float cut=max(0.,grain-.41);
   float s=tone*(.50+1.22*grain)*(.76+.38*pigment)+cut*.70;
@@ -226,28 +239,41 @@ void main(){
   }
   s+=lip*rim*(.30+.78*grain+.27*pigment);
   s*=distanceInk;
+  // A value_embd page read in this answer: up to 1 as it is taken up, on to 2 while it is the newest.
+  float page=max(0.,role.x-2.);
   // While an answer's marks show, the stones that carry none stand back.
-  if(picking==0.&&(rowCount>0||degree>=0.)&&role.x==0.&&max(marks.x,marks.y)<=0.&&marks.z!=degree)s*=.5;
+  if(picking==0.&&role.x!=1.&&max(marks.x,marks.y)<=0.&&marks.z!=degree)s*=1.-.5*hush*(1.-min(page,1.));
   if(marks.z==degree)s=max(s,lip*rim*(.58+.27*distanceInk));
   if(role.xy==vec2(1.)){
     // A slab is solid only at the heights of the pages of rows that are here.
     if(texture(strata,vec2(local.y*592.5/593.,.5)).r<.5)s=s*.2+lip*.05*distanceInk;
-    // A token's row lies at one height in each vocabulary slab: fine lines for the rows this
-    // answer has used, a heavier one for the token just written.
+    // A token's row lies at one height in each vocabulary slab and shows as hair fissures in the
+    // stone, dead level and unbroken from one end of a face to the other: a faint one for a row
+    // this answer has used, now and then with a second beside it; a bright one with one above and
+    // one below for the token just written. A fissure takes its ink gradually: up to 1 the faint
+    // one comes, from there to 2 it brightens and gains its company.
     float w=max(fwidth(local.y),.000001);
     for(int i=0;i<rowCount;i++){
-      float d=abs(local.y-rows[i])/w+(grain-.45)*.7;
-      s=max(s,(1.-smoothstep(.3*nib,nib,d))*.44*(.62+.38*grain));
+      float dy=(local.y-rows[i].x)/w, ink=min(rows[i].y,1.), heavy=max(0.,rows[i].y-1.);
+      if(abs(dy)>6.*nib)continue;
+      for(float k=0.;k<3.;k++){
+        float h=hash(vec2(rows[i].x*4096.,k)), off=k>0.?(k*2.-3.)*(1.5+2.5*h)*nib:0.;
+        s=max(s,(1.-smoothstep(.2*nib,.7*nib,abs(dy-off)))*ink
+          *(k>0.?mix(.3*step(.6,h),.6,heavy):.5+.46*heavy)*(.62+.38*grain));
+      }
     }
-    float d=abs(local.y-fresh)/w+(grain-.45)*.7;
-    s=max(s,(1.-smoothstep(.3*nib,1.5*nib,d))*.96*(.62+.38*grain));
   }
   // The value_embd page read for the newest input, and those read earlier in this answer.
-  if(role.x==2.)s=max(s,.16+.2*grain+lip*rim*.9);
-  if(role.x==3.)s=max(s,lip*rim*.66);
+  s=max(s,min(page,1.)*mix(lip*rim*.66,.16+.2*grain+lip*rim*.9,max(0.,page-1.)));
   // One stone is chosen: it and its family keep their tone and gain an edge, the rest stand back.
   if(picking>0.)s=role.z>1.?max(s,.1+.18*grain+1.-smoothstep(.3*nib,2.4*nib,min(edge.x,edge.y)))
     :role.z>0.?max(s,lip*.42):s*.38;
+  // A route is shown: its stones keep their tone and gain a heavier edge, the rest stand back.
+  bool on=routing>0.&&picking==0.&&routed>0.;
+  if(routing>0.&&picking==0.&&routed>=0.)
+    s=mix(s,on?max(s*1.25+.035*distanceInk,(1.-smoothstep(.3*nib,2.2*nib,min(edge.x,edge.y)))*(.62+.33*distanceInk)):s*.2,routing);
+  // On a walk the stones pass closer than they ever stand: they give way where the writing begins.
+  s*=haze*mix(1.,smoothstep(ground.x-6.*nib,ground.x+40.*nib,gl_FragCoord.y),ground.y);
   color=vec4(s,s*.996,s*.965,1.);
 }`;
 
@@ -283,7 +309,7 @@ function renderer(canvas, packs, touch, bank) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pencilPlate());
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  const stride = 13,
+  const stride = 14,
     instances = new Float32Array(stride * packs.length),
     frontToBack = packs
       .map((p, i) => {
@@ -321,6 +347,7 @@ function renderer(canvas, packs, touch, bank) {
       ['survey', 3, 8],
       ['kind', 1, 11],
       ['lit', 1, 12],
+      ['way', 1, 13],
     ]) {
       const a = gl.getAttribLocation(stone, name);
       gl.enableVertexAttribArray(a);
@@ -336,8 +363,14 @@ function renderer(canvas, packs, touch, bank) {
     degree = gl.getUniformLocation(stone, 'degree'),
     rowsAt = gl.getUniformLocation(stone, 'rows'),
     rowCount = gl.getUniformLocation(stone, 'rowCount'),
-    fresh = gl.getUniformLocation(stone, 'fresh'),
+    hush = gl.getUniformLocation(stone, 'hush'),
     picking = gl.getUniformLocation(stone, 'picking'),
+    routing = gl.getUniformLocation(stone, 'routing'),
+    shift = gl.getUniformLocation(stone, 'shift'),
+    lap = gl.getUniformLocation(stone, 'lap'),
+    tile = gl.getUniformLocation(stone, 'tile'),
+    veil = gl.getUniformLocation(stone, 'veil'),
+    ground = gl.getUniformLocation(stone, 'ground'),
     nib = gl.getUniformLocation(stone, 'nib'),
     pass = gl.getUniformLocation(stone, 'pass'),
     quiet = gl.getUniformLocation(stone, 'calm'),
@@ -382,7 +415,7 @@ function renderer(canvas, packs, touch, bank) {
     layer.ready = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     return layer.ready;
   }
-  function upload(to, list, births, ink, pages, kin) {
+  function upload(to, list, births, ink, pages, kin, ways) {
     for (let j = 0; j < list.length; j++) {
       const p = list[j],
         offset = j * stride;
@@ -394,8 +427,9 @@ function renderer(canvas, packs, touch, bank) {
       instances[offset + 8] = levels[measured ? (ink.before?.[p.cell] ?? 0) : 0];
       instances[offset + 9] = levels[measured ? ink.after[p.cell] : 0];
       instances[offset + 10] = p.stage;
-      instances[offset + 11] = p.slab ? 1 : (pages?.get(p.i) ?? 0);
+      instances[offset + 11] = p.slab ? 1 : pages?.has(p.i) ? 2 + pages.get(p.i) : 0;
       instances[offset + 12] = kin?.[p.i] ?? 0;
+      instances[offset + 13] = ways?.[p.i] ?? 0;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, to.buffer);
     if (list.length) gl.bufferSubData(gl.ARRAY_BUFFER, 0, instances, 0, list.length * stride);
@@ -411,29 +445,39 @@ function renderer(canvas, packs, touch, bank) {
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, mask, gl.NEAREST);
   }
-  const frame = (births, dirty, now, dpr, ink, calm, view, live, moving, kin) => {
+  // `tour`, while a route is shown: the quarry repeats every `lap` down the aisle, the eye has
+  // walked `travel` of one, and `copies` lists the repeats in view, the farthest first, each with
+  // `veil`, how far it has arrived, and `routing`, how firmly it shows its route.
+  const alone = [{ k: 0, veil: 1, routing: 0 }]; // The quarry by itself.
+  // `marks` are this answer's, each as far along as it has come: `count` lines in `rows`, a height
+  // and its ink apiece, the value pages in `pages` with theirs, how far the other stones stand back
+  // in `hush`, and whether any of it is still `easing`.
+  const frame = (births, dirty, now, dpr, ink, calm, view, marks, moving, kin, tour) => {
     const { width: w, height: h } = canvas;
     const inkAndDepth = gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT;
     gl.viewport(0, 0, w, h);
     gl.uniformMatrix3fv(projection, false, [view.X, 0, 0, 0, view.Y, 0.032, view.skew, view.tilt, 1]);
     gl.uniform3fv(eye, view.eye);
     gl.uniform1f(degree, ink?.stage ?? -1);
-    gl.uniform1i(rowCount, live.rows.length);
-    if (live.rows.length) gl.uniform1fv(rowsAt, live.rows);
-    gl.uniform1f(fresh, live.fresh);
+    gl.uniform1i(rowCount, marks.count);
+    if (marks.count) gl.uniform2fv(rowsAt, marks.rows, 0, marks.count * 2);
+    gl.uniform1f(hush, marks.hush);
     gl.uniform1f(picking, kin ? 1 : 0);
+    gl.uniform1f(lap, tour?.lap ?? 1e9);
+    gl.uniform2fv(ground, tour?.ground ?? [0, 0]);
     gl.uniform1f(nib, 1.24 * dpr);
     gl.uniform1f(time, now);
     gl.uniform4fv(quiet, calm);
     const t = ink ? Math.max(0, Math.min(1, (now - ink.start) / ink.duration)) : 1;
     gl.uniform1f(pass, t * t * (3 - 2 * t));
-    if (dirty || (reuse && moving)) {
+    if (dirty || marks.easing || (reuse && moving)) {
       const risen = (p) => now >= births[p.i] + 1;
       const present = frontToBack.filter((p) => Number.isFinite(births[p.i]));
       const settled = touch && !ink && !moving ? present.filter(risen) : [];
       // A single small burst is cheaper to draw directly. Beyond it the same hundreds of
       // stones would be redrawn every frame until the last new stone clears the ground.
       reuse =
+        !tour &&
         settled.length >= 300 &&
         settled.length < present.length &&
         prepareLayer(0, w, h) &&
@@ -441,24 +485,31 @@ function renderer(canvas, packs, touch, bank) {
       if (reuse) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, layers[0].fb);
         gl.clear(inkAndDepth);
-        upload(solid, settled, births, null, live.pages, kin);
+        upload(solid, settled, births, null, marks.pages, kin, null);
         gl.disable(gl.BLEND);
         draw(solid);
       }
-      upload(solid, reuse ? present.filter((p) => !risen(p)) : present, births, ink, live.pages, kin);
+      upload(solid, reuse ? present.filter((p) => !risen(p)) : present, births, ink, marks.pages, kin, tour?.ways);
       // A stone rises into its own outline, which stays until the stone stands.
-      upload(outline, frontToBack.filter((p) => !risen(p)), births, null, null, kin);
+      upload(outline, frontToBack.filter((p) => !risen(p)), births, null, null, kin, tour?.ways);
     }
     if (reuse) copy(layers[0].fb, layers[1].fb, inkAndDepth, w, h);
     else {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.clear(inkAndDepth);
     }
-    gl.disable(gl.BLEND);
-    draw(solid);
-    // Outlines hide one another like solid stone, but only pencil over the stones behind them.
-    gl.enable(gl.BLEND);
-    draw(outline);
+    for (const [n, { k, veil: arrived, routing: marked }] of (tour?.copies ?? alone).entries()) {
+      if (n) gl.clear(gl.DEPTH_BUFFER_BIT); // A nearer copy stands in front of all of the one behind.
+      gl.uniform1f(shift, tour ? k * tour.lap - tour.travel : 0);
+      gl.uniform1f(tile, k + 1);
+      gl.uniform1f(veil, arrived);
+      gl.uniform1f(routing, marked);
+      gl.disable(gl.BLEND);
+      draw(solid);
+      // Outlines hide one another like solid stone, but only pencil over the stones behind them.
+      gl.enable(gl.BLEND);
+      draw(outline);
+    }
     if (reuse) copy(layers[1].fb, null, gl.COLOR_BUFFER_BIT, w, h);
   };
   return Object.assign(frame, { shelve });
@@ -472,8 +523,51 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
     births = new Float32Array(packs.length).fill(Infinity),
     calm = new Float32Array(4),
     touch = matchMedia('(pointer: coarse)').matches,
-    still = matchMedia('(prefers-reduced-motion: reduce)'),
     quiet = { rows: new Float32Array(0), fresh: -1, pages: null, from: null };
+  // No mark is suddenly there. Each is at `v` on its way to `to`, in ink: a line in a vocabulary
+  // slab, by its height, fine at 1 and heavy at 2; a value page, by its stone, read earlier at 1
+  // and the newest at 2; and how far the unmarked stones stand back. The leader's end is a height
+  // in the nearest slab and travels the same way. `marks` is what the stones are drawn with.
+  const lines = new Map(),
+    opened = new Map(),
+    hush = { v: 0, to: 0 },
+    pencil = { v: -1, to: -1 },
+    marks = { rows: new Float32Array(144), count: 0, pages: new Map(), hush: 0, easing: false };
+  // Send a mark toward `to` from wherever it is, after `wait` seconds.
+  const head = (mark, to, wait = 0) =>
+    mark.to === to || Object.assign(mark, { from: mark.v, to, wait, t0: undefined });
+  const send = (book, key, to, wait) => {
+    if (!book.has(key)) book.set(key, { v: 0, to: 0 });
+    head(book.get(key), to, wait);
+  };
+  // The stones' own curve: a third of a second to come, a little longer to go. Returns whether
+  // the mark was still on its way.
+  function ease(mark, now) {
+    if (mark.v === mark.to) return false;
+    mark.t0 ??= now + mark.wait;
+    const t = Math.max(0, Math.min(1, (now - mark.t0) / (mark.to > mark.from ? 0.34 : 0.6)));
+    mark.v = t < 1 ? mark.from + (mark.to - mark.from) * t * t * (3 - 2 * t) : mark.to;
+    return true;
+  }
+  function inkMarks(now) {
+    head(hush, live !== quiet || ink ? 1 : 0);
+    // The leader appears at its row and, from then on, travels to each newer one.
+    if (live.fresh < 0 || pencil.v < 0) pencil.v = pencil.to = live.fresh;
+    else head(pencil, live.fresh);
+    let easing = ease(hush, now) | ease(pencil, now);
+    for (const book of [lines, opened])
+      for (const [key, mark] of book) {
+        if (ease(mark, now)) easing = 1;
+        else if (!mark.to) book.delete(key);
+      }
+    // The lines this answer wants come first; of those on their way out, the firmest that fit.
+    const drawn = [...lines].sort(([, a], [, b]) => !a.to - !b.to || b.v - a.v).slice(0, 72);
+    drawn.forEach(([at, mark], i) => marks.rows.set([at, mark.v], i * 2));
+    marks.count = drawn.length;
+    marks.pages = new Map([...opened].map(([i, mark]) => [i, mark.v]));
+    marks.hush = hush.v;
+    marks.easing = !!easing;
+  }
   // The nearest of the five vocabulary slabs carries the leader.
   const slab = packs.reduce(
     (near, p, i) => (/^e\d+$/.test(p.id) && !(packs[near]?.pos[2] <= p.pos[2]) ? i : near),
@@ -485,6 +579,9 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
     cam,
     kin,
     watch,
+    // A route is shown: { list, at, since }, and { to, dir, t0 } while the eye walks to another.
+    // Or the eye walks one length past, with or without a route ahead: { route, dir, to, t0 }.
+    tour = null,
     chosen = -1,
     live = quiet,
     top = 0,
@@ -523,7 +620,11 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
     near = -12, // A little behind the eye.
     deep = end(2) + 1 - near,
     tall = end(1),
-    byTop = packs.map((_, i) => i).sort((a, b) => crest(a) - crest(b));
+    byTop = packs.map((_, i) => i).sort((a, b) => crest(a) - crest(b)),
+    // The quarry repeats in step with its rows of outcrops. A repeat ends behind the eye of the one
+    // after it, so the near one looks exactly as the quarry does alone.
+    last = end(2),
+    lap = Math.ceil((last + 8.9) / 7.6) * 7.6;
   if (map) map.style.aspectRatio = `${deep}/${wide}`;
   function chart() {
     const c = map?.clientWidth && map.getContext('2d');
@@ -531,6 +632,7 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
     const w = (map.width = Math.round(map.clientWidth * Math.min(2, devicePixelRatio))),
       s = w / deep;
     map.height = Math.round(wide * s);
+    const route = tour?.list?.[tour.to ?? tour.at].on; // A walk past leaves the plan as it is.
     const mark = (i, ink) => {
       const { pos, dim } = packs[i];
       c.fillStyle = ink;
@@ -539,10 +641,11 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
     for (const here of [false, true])
       for (const i of byTop)
         if (Number.isFinite(births[i]) === here) {
-          const v = (here ? 70 + (150 * crest(i)) / tall : 42) * (kin ? 0.5 : 1);
+          const v = (here ? 70 + (150 * crest(i)) / tall : 42) * (kin || route ? 0.5 : 1);
           mark(i, `rgb(${v} ${v} ${v * 0.96})`);
         }
-    if (kin) {
+    if (route && !kin) route.forEach((on, i) => on && mark(i, Number.isFinite(births[i]) ? '#fff' : '#8d8c83'));
+    else if (kin) {
       kin.forEach((lit, i) => lit && mark(i, lit > 1 ? '#fff' : '#b7b6ac'));
       const { pos, dim } = packs[chosen];
       c.strokeStyle = '#fff';
@@ -611,7 +714,7 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
       horizon = Math.min(floor + Math.max(usual, Math.min(fill, 0.72)), 0.8),
       rise = Math.max(horizon - floor, 0.16);
     const to = [horizon, (8.4 * rise) / (Y - 0.032 * (horizon - rise))];
-    const k = cam && !still.matches ? 1 - Math.exp(-Math.min(0.1, now - seen) / 0.14) : 1;
+    const k = cam ? 1 - Math.exp(-Math.min(0.1, now - seen) / 0.14) : 1;
     cam = to.map((v, i) => (cam ? cam[i] + (v - cam[i]) * k : v));
     seen = now;
     const moving = Math.abs(cam[0] - to[0]) + Math.abs(cam[1] - to[1]) > 0.002;
@@ -642,7 +745,8 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
     const letters = live.from?.lastChild,
       stone = packs[slab],
       box = letters?.length ? extent(letters).at(-1) : null;
-    const shown = live.fresh >= 0 && box && now >= births[slab] + 1 && chosen < 0; // A sheet covers the writing.
+    // A sheet covers the writing, and on a walk the slab is not where it stands.
+    const shown = live.fresh >= 0 && box && now >= births[slab] + 1 && chosen < 0 && tour?.to === undefined;
     leader.toggleAttribute('hidden', !shown);
     if (!shown) return;
     let line = live.from;
@@ -658,7 +762,7 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
         stone.pos[1] + stone.dim[1] * f,
         stone.pos[2],
       ]);
-    let [x, y] = arris(live.fresh);
+    let [x, y] = arris(pencil.v);
     const above = y < field.top + 10;
     if (above) {
       // The row is past the top of the window: point up the slab's edge toward it.
@@ -700,11 +804,62 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
     const field = canvas.getBoundingClientRect();
     measure(field);
     const moving = aim(field, now);
-    gpu(births, dirty, now, dpr, ink, calm, view, live, moving, kin);
+    let tiles = null,
+      travel = 0,
+      stride = 0, // How far into a walk the eye is: 0 at rest, 1 at full pace.
+      u = 0;
+    if (tour?.to !== undefined) {
+      tour.t0 ??= now;
+      u = Math.max(0, (now - tour.t0) / 2.4);
+      if (u < 1) {
+        travel = tour.dir * lap * u * u * u * (u * (6 * u - 15) + 10); // Off gently, and gently down.
+        stride = Math.min(1, u / 0.1, (1 - u) / 0.1);
+      } else {
+        if (tour.list) {
+          tour.at = tour.to;
+          tour.to = tour.t0 = undefined;
+          paint();
+        } else tour = null; // A walk past ends where it began, and the quarry is alone again.
+        dirty = true;
+      }
+    }
+    if (tour) {
+      tour.since ??= now;
+      const shifted = (k) => k * lap - travel,
+        ramp = (from, to, x) => Math.max(0, Math.min(1, (x - from) / (to - from))),
+        arrived = ramp(0, 0.9, now - tour.since),
+        // On a walk past, the stretch ahead arrives early. Whatever lies further off, and the stretch
+        // left behind on a walk back, is gone again before the eye stands.
+        coming = ramp(0, 0.15, u),
+        going = 1 - ramp(0.55, 0.95, u);
+      tiles = {
+        lap,
+        travel,
+        ways: tour.ways,
+        // The top of the writing in canvas pixels, y up, and how firmly the stones give way to it.
+        ground: [canvas.height * (1 - top / field.height), stride],
+        moving: tour.to !== undefined || arrived < 1,
+        // From the farthest that still shows to the one the eye is leaving.
+        copies: [2, 1, 0, -1]
+          .filter((k) => shifted(k) < 2 * lap && shifted(k) + last > -8.4)
+          .map((k) =>
+            tour.list
+              ? { k, veil: arrived, routing: 1 }
+              : {
+                  k,
+                  veil: k === tour.dir ? coming : k ? coming * going : going,
+                  // The stretch ahead shows its route for most of the way, and is plain stone on arrival.
+                  routing: k === tour.dir && tour.route ? ramp(0.05, 0.3, u) * (1 - ramp(0.8, 0.98, u)) : 0,
+                },
+          ),
+      };
+    }
+    inkMarks(now);
+    gpu(births, dirty, now, dpr, ink, calm, view, marks, moving, kin, tiles);
     lead(field, now);
     if (dirty) chart();
     dirty = false;
-    if (moving || settling || (ink && now < ink.start + ink.duration)) request();
+    if (moving || settling || (ink && now < ink.start + ink.duration) || tiles?.moving || marks.easing) request();
   }
   new ResizeObserver(request).observe(canvas);
   document.addEventListener('visibilitychange', request);
@@ -777,6 +932,16 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
         from,
       };
     }
+    // Marks this answer no longer makes go; the others come, a question's rows one after another
+    // in the order it was read.
+    const newest = picked ? Math.round(live.fresh * 4096) / 4096 : -1,
+      coming = live.rows.filter((at) => !lines.has(at)).length;
+    for (const [at, mark] of lines) if (!live.rows.includes(at)) head(mark, 0);
+    for (const [i, mark] of opened) if (!live.pages?.has(i)) head(mark, 0);
+    live.rows.forEach((at, k) =>
+      send(lines, at, at === newest ? 2 : 1, coming > 1 ? ((live.rows.length - 1 - k) * 0.4) / live.rows.length : 0),
+    );
+    for (const [i, page] of live.pages ?? []) send(opened, i, page === 2 ? 2 : 1);
     dirty = true;
     request();
     tell();
@@ -784,7 +949,7 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
   // The stone a ray from the eye through a point of the window meets first, or -1. The rays are
   // those of the stone faces, so the stone found is the one drawn there, on this device or not.
   function pick(x, y) {
-    if (!gpu || !view) return -1;
+    if (!gpu || !view || tour?.to !== undefined) return -1; // Nothing is chosen in mid-stride.
     const field = canvas.getBoundingClientRect(),
       ny = 1 - ((y - field.top) / field.height) * 2,
       dy = (ny - view.tilt) / (view.Y - 0.032 * ny),
@@ -843,5 +1008,50 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
     request();
     tell();
   }
-  return { reveal, contour, read, pick, select };
+  // Which route each copy of the quarry shows. At rest the copies ahead show the kinds that follow.
+  // On a walk, the copy the eye is heading for shows where it will stop, and those past it what follows that.
+  function paint() {
+    const { list, at, to, dir } = tour,
+      n = list.length,
+      route = (k) => list[((((to === undefined || k * dir <= 0 ? at + k : to + k - dir) % n) + n) % n)].on;
+    tour.ways = Float32Array.from(packs, (p, i) =>
+      /^[afd]/.test(p.id) ? [-1, 0, 1, 2].reduce((bits, k) => bits + route(k)[i] * 2 ** (k + 1), 0) : 32,
+    );
+  }
+  // Show route `i` of `list`, each a mark per stone in `on`, or none with -1. From another route the
+  // eye walks one length of the quarry, forward or back by `dir`, and stands where it stood.
+  // Returns the route's stones that are weights of the network, their bytes, and how many are here.
+  function walk(list, i, dir = 1) {
+    if (i < 0) tour = null;
+    else if (!tour || tour.list !== list) tour = { list, at: i };
+    else if (i !== (tour.to ?? tour.at)) {
+      if (tour.to !== undefined) tour.at = tour.to; // Asked again in mid-stride: set off from where it was heading.
+      if (!gpu) Object.assign(tour, { at: i, to: undefined, t0: undefined });
+      else Object.assign(tour, { to: i, dir: dir < 0 ? -1 : 1, t0: undefined });
+    }
+    if (tour) paint();
+    dirty = true;
+    request();
+    const count = [0, 0, 0];
+    if (i >= 0)
+      list[i].on.forEach((on, j) => {
+        if (!on) return;
+        count[0]++;
+        count[1] += packs[j].size;
+        count[2] += Number.isFinite(births[j]);
+      });
+    return count;
+  }
+  // Walk one length of the quarry, forward or back by `dir`, and stand where the eye stood. On the
+  // way the stretch ahead shows `route`, a mark per stone, when there is one. Returns whether it walks.
+  function pass(route, dir = 1) {
+    if (!gpu || tour) return false;
+    dir = dir < 0 ? -1 : 1;
+    const ways = Float32Array.from(packs, (p, i) => (/^[afd]/.test(p.id) ? (route?.[i] ?? 0) * 2 ** (dir + 1) : 32));
+    tour = { route: route ?? null, dir, to: 0, ways };
+    dirty = true;
+    request();
+    return true;
+  }
+  return { reveal, contour, read, pick, select, walk, pass };
 }
