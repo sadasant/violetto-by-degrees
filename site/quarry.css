@@ -131,6 +131,9 @@ a {
   .choice:hover span {
     text-decoration-color: currentColor;
   }
+  #saved-choices summary:hover {
+    color: white;
+  }
 }
 button:focus-visible,
 textarea:focus-visible,
@@ -183,6 +186,15 @@ main {
   height: 100%;
   z-index: -1;
   pointer-events: none;
+}
+/* It comes as the row lines do, not at once. */
+#leader:not([hidden]) {
+  animation: pencil 0.34s ease-out;
+}
+@keyframes pencil {
+  from {
+    opacity: 0;
+  }
 }
 #leader polyline {
   fill: none;
@@ -342,6 +354,61 @@ footer {
 #shelf-open {
   text-align: left;
 }
+/* The saved questions, folded by kind: the name, and how many of the kind are here.
+   The sheet keeps one width, so opening a kind moves nothing sideways. */
+#shelf {
+  width: 510px;
+}
+#saved-choices h3 {
+  margin: 18px 0 2px;
+}
+#saved-choices summary {
+  display: block;
+  cursor: pointer;
+  list-style: none;
+  font: 17px/1.4 var(--reading);
+  touch-action: manipulation;
+}
+#saved-choices summary::-webkit-details-marker {
+  display: none;
+}
+#saved-choices summary > span {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7em;
+  min-height: 44px;
+  padding: 10px 1px;
+}
+#saved-choices summary > span::before {
+  content: '+';
+  flex: none;
+  width: 0.8em;
+  color: var(--pencil);
+  font-family: var(--mono);
+}
+#saved-choices [open] > summary > span::before {
+  content: '−';
+}
+#saved-choices summary small {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--pencil);
+  font: 12px/1.5 var(--mono);
+}
+#saved-choices summary:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 3px;
+}
+#saved-choices details > :not(summary) {
+  margin-left: 26px; /* Under the name, past its mark. */
+  width: calc(100% - 26px);
+}
+#saved-choices details > p {
+  padding: 0 1px 4px;
+}
+#saved-choices details[open] {
+  margin-bottom: 10px;
+}
 /* Without the 3D view there is no stone to tap. */
 #field[hidden] ~ main #hint {
   display: none;
@@ -377,9 +444,16 @@ main:has(#stone:not([hidden])) > :not(#stone) {
 }
 #stone nav {
   grid-column: 1 / -1;
+}
+#stone nav,
+#route {
   display: flex;
   flex-wrap: wrap;
   gap: 0 22px;
+}
+/* A route is shown: its three ways on take the place of the questions. */
+.leaf.route :is(#instruction, #choices, #free, #shelf-open, #route-open, #answer, #hint) {
+  display: none;
 }
 #stone .minor {
   margin-left: auto;
@@ -470,7 +544,8 @@ dialog .close {
 @media (max-width: 680px), (max-height: 510px) {
   .leaf:has(.raise) #instruction,
   .raise i,
-  #choices:has(.raise) .choice:nth-child(2):not(.raise) {
+  .sample small,
+  #choices:has(.raise) .choice:nth-child(n + 2):not(.raise) {
     display: none;
   }
 }
@@ -521,6 +596,14 @@ dialog .close {
   }
   .plan {
     width: min(150px, calc(100vw - 2 * var(--edge) - 200px));
+  }
+  /* On a route the ways on come first, so a longer name below never moves them. */
+  .leaf.route {
+    display: flex;
+    flex-direction: column;
+  }
+  .leaf.route .action {
+    order: -1;
   }
   /* One column, which scrolls as one sheet under the stones: nothing shrinks to a slit. */
   .entry,
