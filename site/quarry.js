@@ -144,7 +144,10 @@ function menu() {
     const ready = tested(),
       here = full ? top() : next - 1,
       shelf = $('saved-choices');
-    $('shelf-open').textContent = `All ${ready.length} questions, by kind`;
+    // The narrowest screen keeps the list and the routes on one row.
+    const how = document.createElement('i');
+    how.textContent = ', by kind';
+    $('shelf-open').replaceChildren(`All ${ready.length} questions`, how);
     shelf.replaceChildren();
     // The kinds that are mostly here, newest degree first, then those with only a few questions so far.
     const groups = [];
@@ -186,12 +189,19 @@ function menu() {
       }
     }
   }
+  fit();
 }
-function caption(folio, title, line) {
+function caption(folio, title, line, kinds) {
   $('folio').textContent = folio;
   $('title').textContent = title;
   $('title').classList.remove('writing', 'more');
   $('line').textContent = line;
+  if (kinds) {
+    const more = document.createElement('span');
+    more.className = 'kinds';
+    more.textContent = ` ${kinds}`;
+    $('line').append(more);
+  }
 }
 // The digest checks the answer as generated. For reading, drop TeX delimiters and spell
 // out the few commands Violetto writes; anything else stays as written.
@@ -248,10 +258,28 @@ function fade() {
     box.classList.toggle('less', box.scrollTop > 2);
   }
 }
+// Every way on stays in view. Two things give way to that: the column of choices offers as many new
+// questions as it holds, never fewer than one, and a phone's sheet drops the kinds an arrival names.
+const column = document.querySelector('.action'),
+  spills = (box) => box.scrollHeight - box.clientHeight > 1;
+function fit() {
+  // Not while a route or a stone's sheet is over the menu.
+  if ($('choices').getClientRects().length) {
+    const samples = [...$('choices').querySelectorAll('.sample')];
+    for (const sample of samples) sample.hidden = false;
+    scrolls[1].classList.remove('tight');
+    for (let i = samples.length - 1; i > 0 && spills(column); i--) samples[i].hidden = true;
+    scrolls[1].classList.toggle('tight', spills(scrolls[1]));
+  }
+  fade();
+}
 for (const box of scrolls) {
   box.addEventListener('scroll', fade, { passive: true });
   new ResizeObserver(fade).observe(box);
 }
+// The window changed, or the writing did: on a phone both parts of the sheet are as tall as their text.
+const room = new ResizeObserver(fit);
+for (const box of [column, document.querySelector('.entry')]) room.observe(box);
 
 // One line under the question says what the stones are showing at this moment.
 const used = 'Fine lines: every row this answer used.';
@@ -277,7 +305,8 @@ function resumeCaption() {
     caption(
       `Degree ${stages[stages.findIndex((_, i) => missing(i).length) - 1]}`,
       `${tested().length} question${tested().length === 1 ? '' : 's'} so far.`,
-      `Of ${questions.length} tested, on these weights alone. ${label(stages.findIndex((_, i) => missing(i).length) - 1)}`.trim(),
+      `Of ${questions.length} tested, on these weights alone.`,
+      label(stages.findIndex((_, i) => missing(i).length) - 1),
     );
   else
     caption(
@@ -647,6 +676,7 @@ function leaveRoute() {
   scene.walk(routes, -1);
   document.querySelector('.leaf').classList.remove('route');
   $('route').hidden = true;
+  fit(); // The window may have changed while the route was shown.
   return true;
 }
 // Show route `i`, or none with -1. From one route to another the quarry walks by, forward or back.

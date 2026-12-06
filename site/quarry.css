@@ -286,8 +286,13 @@ h1.writing.more {
   text-decoration-color: var(--pencil);
   text-decoration-thickness: 1px;
 }
-.raise i {
+.raise i,
+#shelf-open i {
   font-style: normal;
+}
+/* A phone's sheet that would hide a way on: the list by kind has what this sentence names. */
+.leaf.tight .kinds {
+  display: none;
 }
 .choice small {
   margin-left: auto;
@@ -445,8 +450,10 @@ main:has(#stone:not([hidden])) > :not(#stone) {
 #stone nav {
   grid-column: 1 / -1;
 }
+/* Ways on that belong together share a row, and wrap where the column is too narrow for it. */
 #stone nav,
-#route {
+#route,
+.ways {
   display: flex;
   flex-wrap: wrap;
   gap: 0 22px;
@@ -550,6 +557,9 @@ dialog .close {
   }
 }
 @media (max-width: 350px) {
+  #shelf-open i {
+    display: none;
+  }
   /* Keep the cost of the next degree on the line of its button. */
   .choice {
     gap: 0.5em;

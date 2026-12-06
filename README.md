@@ -71,7 +71,7 @@ Open `http://localhost:8000` and choose a question. The weights come from a [pin
 
 ## Checked
 
-Every pull request runs `tools/data-check.py`, which holds the published index, the recipe, the questions, their recordings and the numbers in the page’s field notes to one another, and `tools/load-check.mjs`, which opens the page as a first-time and a returning visitor and rejects any request for weights, the runtime or a recording, and a first load over its byte budget. A change to `site/` also runs `tools/browser-check.mjs`: real inference in Chromium through all eight degrees, from the pinned release. A push to `main` that changes the site publishes it to GitHub Pages.
+Every pull request runs `tools/data-check.py`, which holds the published index, the recipe, the questions, their recordings and the numbers in the page’s field notes to one another, and `tools/load-check.mjs`, which opens the page as a first-time and a returning visitor and rejects any request for weights, the runtime or a recording, a first load over its byte budget, and a new question, **Continue**, the list or the routes falling under the fold at any of six window sizes on any degree. A change to `site/` also runs `tools/browser-check.mjs`: real inference in Chromium through all eight degrees, from the pinned release. A push to `main` that changes the site publishes it to GitHub Pages.
 
 ## License and credits
 

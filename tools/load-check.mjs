@@ -1,4 +1,5 @@
-// First-visit check against a running static site or bundled preview. Requests no weights.
+// First-visit check against a running static site or bundled preview, and of the menu at every degree
+// and several window sizes. Requests no weights.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
@@ -11,9 +12,10 @@ const bundled = mode === 'bundled';
 // Raised again, for the kind of each question and the list folded by kind: 22 KB as text, 2.2 KB compressed.
 // And for the walks, between routes and on a change of kind, which repeat the quarry down the aisle:
 // 13 KB as text, 2.7 KB compressed. And for an answer's marks, which come and go gradually, and their rows
-// drawn as hair fissures: 4.1 KB as text.
-const staticBudget = 296_000,
-  bundledBudget = 103_300;
+// drawn as hair fissures: 4.1 KB as text. And for a menu that keeps every way on in view in any window:
+// 1.7 KB as text, 0.3 KB compressed.
+const staticBudget = 298_000,
+  bundledBudget = 103_600;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
 async function visit(prepare) {
   const context = await browser.newContext();
@@ -100,10 +102,50 @@ try {
     assert.equal(await back.page.locator('#shelf-open').isVisible(), false, 'One question needs no list');
     await back.context.close();
   }
+  // On the ladder every way on stays in view, whatever the window: a new question, the way up, the
+  // list and the routes. The column of choices and a phone's sheet give way for that. A link added
+  // to the menu once pushed the others under the fold at 31 of 162 window sizes and degrees.
+  if (!bundled) {
+    const { context, page } = await visit();
+    const windows = [[320, 568], [375, 548], [390, 664], [768, 1024], [1024, 768], [1280, 720]];
+    for (let here = 1; here <= 8; here++) {
+      await page.evaluate(async (here) => {
+        const bank = await (await fetch('./bank/index.json')).json();
+        const cache = await caches.open(`violetto-degrees-v2:${new URL('.', location.href).pathname}`);
+        for (const g of bank.groups.filter((g) => g.stage === here - 1))
+          await cache.put(`./bank/${g.hash}.bin`, new Response(''));
+        localStorage.setItem('violetto-quarry:last-run', 'Completed · Degree I');
+      }, here);
+      await page.reload();
+      await page.locator(here < 8 ? '#choices .raise' : '#free').waitFor();
+      for (const [width, height] of windows) {
+        await page.setViewportSize({ width, height });
+        const state = await page.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+          const edge = (selector, side) => document.querySelector(selector).getBoundingClientRect()[side],
+            floor = Math.min(edge('.leaf', 'bottom'), edge('.action', 'bottom'), edge('footer', 'top')),
+            ways = [...document.querySelectorAll('#choices .choice, #shelf-open, #route-open, #free')];
+          return {
+            under: ways
+              .filter((way) => way.getClientRects().length && way.getBoundingClientRect().bottom > floor + 1)
+              .map((way) => way.id || way.textContent),
+            samples: ways.filter((way) => way.matches('.sample') && way.getClientRects().length).length,
+            scrolls: document.documentElement.scrollHeight - innerHeight,
+          };
+        });
+        const where = `${width} × ${height} with ${here} degree${here > 1 ? 's' : ''} here`;
+        assert.deepEqual(state.under, [], `${where}: under the fold`);
+        assert(here === 8 || state.samples, `${where}: no new question is offered`);
+        assert.equal(state.scrolls, 0, `${where}: the page scrolls`);
+      }
+    }
+    await context.close();
+  }
   console.log(
     bundled
       ? `Bundled entry: one request, ${load.compressed} bytes compressed`
-      : `Static entry: ${requests.length} requests, ${load.bytes} bytes, all found from the document`,
+      : `Static entry: ${requests.length} requests, ${load.bytes} bytes, all found from the document; every way on in view at 48 windows and degrees`,
   );
 } finally {
   await browser.close();
