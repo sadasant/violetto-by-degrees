@@ -9,11 +9,15 @@ smaller/larger better than the masks learned for smaller/larger do. The megabyte
 are within what two searches for one wording have in common. Inside the model the two wordings share a direction
 that turns answers from the first layer where either can be steered at all.
 
+**A wider run is in [`wide.md`](wide.md)**: twelve wordings, 32 masks, five seeds for this pair. It confirms the
+answer and corrects section 4 below. With enough pairs, the megabytes two masks have in common do tell the two
+comparison wordings from unrelated ones.
+
 The plan has four targets, in order. Each one decides whether the next is worth its cost.
 
 | Target | What it does | Cost | Status |
 |---|---|---|---|
-| A. Measure | Where the two wordings join, and which packs each one needs | About 4 hours, no training | Done, this record |
+| A. Measure | Where the two wordings join, and which packs each one needs | About 12 hours, no training | Done: this record and `wide.md` |
 | B. Edit without training | Low-rank copies of packs; joining two wordings by hand | A day or two | Not started |
 | C. Retrain toward the ladder | A second model trained so each degree answers as the whole does | Days, a GPU | Not started |
 | D. Train from scratch with that pressure | A small model brought up to arrive in order | Unsized | Not started |
@@ -103,6 +107,11 @@ Megabytes two masks have in common, as a share of what the smaller one adds to d
 Two searches for one wording share 55% and 69%. LG and SL share 62% to 64%, inside that range, and an unrelated
 wording shares 51% to 53%, just under it. Seven of the eight pairs share more below layer 32 than from layer 32
 on; the eighth differs by one point.
+
+**Corrected in `wide.md`.** Ten pairs were too few. With 25 pairs of LG and SL masks and 172 pairs from different
+ideas, and chance taken out, LG and SL share what two searches for one wording share (49% against 48% of what is
+possible above chance) and unrelated wordings share 31%. The heading above should read: by megabytes, the two
+comparison wordings are one job.
 
 Pack attribution in the whole model does not separate the wordings either. The correlation across packs is 0.82
 for LG and SL, 0.84 for LG and HD, and 0.75 for SL and HD. Two halves of one wording's questions give 0.97 to 0.99.
