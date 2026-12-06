@@ -1,0 +1,5 @@
+# Evidence, and what it does not establish
+
+The [five matched answers](five-answers.jsonl) include their prompt and output IDs. The [before controls](previous-degree.jsonl) show where the preceding degree already diverged; these short probes stopped after a mismatching prefix. These and the [starter menu](menu.csv) come from the six-degree release; the menu is a selection, not an accuracy benchmark. The [ladder’s questions](ladder-questions.csv) list the degree, reference text and native margin of each. Look at the [reversed comparisons](comparison-reversals.csv): on “4 or 9,” changing *smaller* to *larger* left the starter’s answer at 4.
+
+We also tried [a thousand new questions](thousand-questions.csv). Three sub-200 MB masks each scored zero on 800 discovery prompts; the selected finalist scored zero on 200 held-out prompts. A 219.4 MB control did reproduce some answers. Empty CSV cells mean “not run.” These results do not set a lower bound on Violetto or locate a mathematical skill. Neither does the ladder: its second degree writes 2 for more than half of the questions it gets wrong.
