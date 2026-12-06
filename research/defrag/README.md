@@ -13,6 +13,9 @@ that turns answers from the first layer where either can be steered at all.
 answer and corrects section 4 below. With enough pairs, the megabytes two masks have in common do tell the two
 comparison wordings from unrelated ones.
 
+**The map of the whole pool is in [`map.md`](map.md)** (Experiment 21): a mask for every remaining kind of question,
+and which kind brings which. Arrows are rare and one-way.
+
 The plan has four targets, in order. Each one decides whether the next is worth its cost.
 
 | Target | What it does | Cost | Status |
