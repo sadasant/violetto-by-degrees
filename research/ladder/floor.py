@@ -1,4 +1,4 @@
-"""Experiment 5: the smallest mask that still answers one question, for a few easy questions."""
+"""Experiment 6: the smallest mask that still answers one question, for a few easy questions."""
 import json, sys, time
 from search import *
 OUT = HERE/'logs'; OUT.mkdir(parents=True, exist_ok=True)

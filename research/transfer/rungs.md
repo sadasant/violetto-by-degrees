@@ -229,7 +229,8 @@ This part is interpretation.
 ## Reproduce
 
 Run from `/tmp` after `acts.py v`, `steer.py` and `finish.py` of `README.md`. Each run stores its stages in
-`rung-K.json` and continues from them. Degree I took 63 minutes on 4 threads, degree III 42 and degree V 49.
+`rung-K.json` and continues from them: [`rung-0.json`](rung-0.json), [`rung-2.json`](rung-2.json) and
+[`rung-4.json`](rung-4.json) are degrees I, III and V as measured. Degree I took 63 minutes on 4 threads, degree III 42 and degree V 49.
 
 ```
 python research/transfer/rung.py 0      # then 2 and 4; K is a rung of ../ladder/ladder.json

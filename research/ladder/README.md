@@ -111,7 +111,7 @@ One 64-token prompt, fed to the complete model in different batch splits, gave f
 
 ### 6. Removing packs in random order stalls early
 
-Starting from the complete model, packs were removed while the even-prime answer stayed exact with a margin of at least 0.4. 358 MB after 100 trials, 245 MB after 400, 209 MB after 736, with almost every further trial refused. Script: [`search.py`](search.py).
+Starting from the complete model, packs were removed while the even-prime answer stayed exact with a margin of at least 0.4. 294 MB after 100 trials, 245 MB after 400, 209 MB after 736, with almost every further trial refused. Script: [`search.py`](search.py), run by [`floor.py`](floor.py). Log: [`logs/random-order-removal-even-prime.jsonl`](logs/random-order-removal-even-prime.jsonl), which `floor.py` wrote as `floor-oddprime.jsonl`, one line per removal.
 
 **Reading.** The margin is a budget. Every removal spends some, and a blind order spends it on packs that save few bytes.
 
@@ -121,7 +121,7 @@ Starting from the complete model, packs were removed while the even-prime answer
 
 **Setup.** llama.cpp has no gradients, so this runs on Paradigma's original PyTorch checkpoint, in float32 on CPU. Gates are plain PyTorch hooks ([`gates.py`](gates.py)), which is the mechanism nnsight wraps.
 
-**Result.** Removing packs in order of least estimated harm per byte ([`guided.py`](guided.py)) reached 388 MB in 12 s, then stalled near 360 MB.
+**Result.** Removing packs in order of least estimated harm per byte ([`guided.py`](guided.py)) reached 388 MB in 12 s, then stalled near 360 MB: 360.6 MB after 162 s and 49 trials. Log: [`logs/guided-removal-oddprime.jsonl`](logs/guided-removal-oddprime.jsonl), where `oddprime` is the id of the even-prime question.
 
 **Reading.** The gradient describes a small nudge to a gate. Removing a pack is a jump from 1 to 0, and the two disagree once the mask is far from the complete model.
 
@@ -146,25 +146,35 @@ The size term closes every gate a little on every step. The margin term reopens 
 | 200 | 174 | 86 MB | 0.37 |
 | 300 | 152 | 78 MB | 0.66 |
 
-Written into the real GGUF, the learned mask answered exactly with no repair. Ten minutes of learning beat both removal searches by a factor of three. The mask keeps 17 of 48 attention layers and 135 of 1,248 channel groups, spread over 44 layers. It is not a block of early layers. It is a thin path through nearly the whole depth.
+Log: [`logs/learned-mask-d-0864-lam300.jsonl`](logs/learned-mask-d-0864-lam300.jsonl), every twentieth step. Its last line is the mask.
 
-**The price matters.** With the price at 10 instead of 300 nothing happened. The price sets how many logits of margin a megabyte is worth.
+Written into the real GGUF, the learned mask answered exactly with no repair. [`logs/finished-d-0864.jsonl`](logs/finished-d-0864.jsonl) has the margin of each of the four answer tokens on both: 3.36, 4.41, 0.66 and 2.63 on the float32 checkpoint, 3.86, 3.26, 0.33 and 2.36 on the real file. Ten minutes of learning beat both removal searches by a factor of three. The mask keeps 17 of 48 attention layers and 135 of 1,248 channel groups, spread over 44 layers. It is not a block of early layers. It is a thin path through nearly the whole depth.
 
-**A mistake worth keeping.** The first ladder run threw this result away. It kept, as its answer, the smallest mask whose rounded gates still held a margin of 1 on the float32 checkpoint. Late in learning the rounded margin hovers around zero, so that rule picked a mask from step 70, at 171 MB. The fix: take the last mask, and let the native bench add back or remove packs on the real file.
+**The price matters.** With the price at 10 instead of 300 nothing happened: after 60 steps 1,139 packs were still open, where the price of 300 had left 414 ([`logs/learned-mask-d-0864-lam10.jsonl`](logs/learned-mask-d-0864-lam10.jsonl)). The price sets how many logits of margin a megabyte is worth.
+
+**A mistake worth keeping.** The first ladder run threw this result away. It kept, as its answer, the smallest mask whose rounded gates still held a margin of 1 on the float32 checkpoint. Late in learning the rounded margin hovers around zero, so that rule picked a mask from step 50, at 187 MB, while the last one was 50.6 MB ([`logs/ladder-log-first-attempt.jsonl`](logs/ladder-log-first-attempt.jsonl)). The fix: take the last mask, and let the native bench add back or remove packs on the real file.
 
 ### 9. How small can one answer be
 
 With the shared strip of each feed-forward layer priced in, learning went to 46 to 57 MB, but every one of those masks sat at a margin of about zero and failed on the real file. Three repairs failed: adding back the packs the gradient ranks highest (300 packs, 170 MB), measuring candidates on the real file (0.01 logits each), and learning with rounded gates (one step flips enough gates to cross back over the edge).
 
+The failed runs are kept, because the reading below rests on them:
+
+| Log | What it holds |
+| --- | --- |
+| [`logs/ladder-log-second-attempt.jsonl`](logs/ladder-log-second-attempt.jsonl) | The last mask, 53.6 MB at a margin below zero, took 292 packs to pass on the real file: 170.1 MB |
+| [`logs/ladder-log-third-attempt.jsonl`](logs/ladder-log-third-attempt.jsonl) | Candidates measured on the real file, three added per round. With 39 packs added the margin was still −0.21 |
+| [`logs/ladder-log-fourth-attempt.jsonl`](logs/ladder-log-fourth-attempt.jsonl) | Learning ended at 56.8 MB, 0.07 logits short on the real file. With 18 packs added it was 0.001 short, and the best candidate was worth 0.001 |
+
 **Reading.** A mask at zero margin cannot be patched cheaply. It is missing a little everywhere, not one pack.
 
-**What worked.** Start from the mask of experiment 8, which had margin to spare, and let the native bench remove packs until no single pack can go while the margin stays at 0.3 or more ([`rung0.py`](rung0.py)). 672 native trials, six minutes.
+**What worked.** Start from the mask of experiment 8, which had margin to spare, and let the native bench remove packs until no single pack can go while the margin stays at 0.3 or more ([`rung0.py`](rung0.py)). 672 native trials, six minutes: the first block of [`logs/ladder-log.jsonl`](logs/ladder-log.jsonl). An earlier run of the same squeeze, which stops at 118 packs, is [`logs/finished-d-0864.jsonl`](logs/finished-d-0864.jsonl).
 
 **Result.** 58.3 MB of network in 98 packs: 16 attention layers, 52 channel groups and 30 shared strips. They touch 35 of the 48 layers, from the first to the last. With the 2.0 MB file header and 5.5 MB for 22 pages of token rows, that is the 65.8 MB first degree. It is the smallest found, not a proven minimum. Smaller packs, or a question with an easier answer, could go lower.
 
 ### 10. Growing the ladder
 
-**Method.** Each rung learns a mask for a larger set of questions while the previous rung's packs are held open and cost nothing, so the masks nest ([`ladder.py`](ladder.py)). The sets hold 1, 3, 8, 20, 60 and 200 questions, one from each question form in turn. After each rung the native bench asks all 532 pool questions.
+**Method.** Each rung learns a mask for a larger set of questions while the previous rung's packs are held open and cost nothing, so the masks nest ([`ladder.py`](ladder.py)). The sets hold 1, 3, 8, 20, 60 and 200 questions, one from each question form in turn. After each rung the native bench asks all 532 pool questions. Log: [`logs/ladder-log.jsonl`](logs/ladder-log.jsonl), every learning step, removal and repair of the six learned rungs.
 
 | Rung | How it was made | Network | Pool questions exact |
 | ---: | --- | ---: | ---: |
@@ -196,7 +206,7 @@ The network sizes include the 2.0 MB header and no vocabulary.
 
 **Method.** Three headless Chrome windows, each a first-time visitor. Each clicks the first question, then Continue, degree by degree, and asks its third of the questions listed at each degree. A question passes if the page shows no warning. About 12 s per question, 45 minutes in all. This is now `ALL=1 SHARD=0/3 node tools/browser-check.mjs`.
 
-**First pass.** 506 of 532 passed.
+**First pass.** 506 of 532 passed. [`logs/browser-verification-first-pass.jsonl`](logs/browser-verification-first-pass.jsonl) has what the page showed for each, in 534 lines because each of the three windows asks the first question.
 
 **24 of the 26 failures were a mistake in the check.** The 24 questions that came from the site's own menu had no reference text in the pool file, so the packer hashed an empty string into their digest. The browser's answers were right and the check was wrong. With the texts recovered from `evidence/menu.csv` and `evidence/five-answers.jsonl`, the 24 digests equalled the ones the site already shipped, and all 24 passed. `tools/data-check.py` now recomputes every digest from the reference.
 
@@ -207,7 +217,7 @@ The network sizes include the 2.0 MB header and no vocabulary.
 | Is the sum of 17 and 4 odd? Reply yes or no. | IV | yes | 12 | 0.37 |
 | Take the greatest of these integers: 30, 21, 17. | V | 30 | 37 | 0.32 |
 
-Both sit near the 0.3 that experiment 5 called noise. They moved to the complete model, where the browser answers both ([`browser.py`](browser.py)). Their vocabulary pages stay in the degrees that had them, so not one byte of the verified downloads changed.
+Both sit near the 0.3 that experiment 5 called noise. They moved to the complete model, where the browser answers both ([`browser.py`](browser.py)). Their vocabulary pages stay in the degrees that had them, so not one byte of the verified downloads changed. The 26 asked again, all exact, are in [`logs/browser-verification-reask.jsonl`](logs/browser-verification-reask.jsonl).
 
 **Reading.** 133 listed questions had a native margin under 0.5, and 131 of them held in the browser. The bench finds, the browser decides.
 
@@ -239,7 +249,15 @@ The pool has 70 distinct right answers.
 - **Safari.** Safari 27.2 on macOS, driven through `safaridriver`, and Mobile Safari 27.2 in iPhone 17 and iPhone SE simulators walked the ladder from the Hub and asked one question per degree. Every answer was exact. A simulator has the Mac's memory, so this does not show that a phone with little memory can hold the last degrees.
 - **Window sizes.** Every degree at 18 window sizes, 162 states, from 320 × 568 to 2560 × 1440, both orientations of a phone: the page never scrolls and no choice is cut off. A narrow or a low window offers one new question instead of two, so the way up stays in view.
 
-The Safari and window-size scripts are in [`browsers/`](browsers/), as they ran, and what they reported is in `logs/safari-*.jsonl` and `logs/window-sizes.txt`. WebDriver could not open the simulator, so the phone runs were driven by `safari-phone.js`, a small script added to a copy of the page that clicks what a visitor would click.
+The scripts are in [`browsers/`](browsers/), as they ran, and each wrote one log:
+
+| Check | Script | What it reported |
+| --- | --- | --- |
+| Safari on macOS | [`safari-drive.mjs`](browsers/safari-drive.mjs), which speaks to `safaridriver` over HTTP with no packages | [`logs/safari-macos-1440.jsonl`](logs/safari-macos-1440.jsonl): one exact answer at each of degrees I to VII, a free question, and a stone's sheet. [`logs/safari-macos-1280.jsonl`](logs/safari-macos-1280.jsonl): the same through degree VII, then a WebDriver error, "no such element", before the free question |
+| Mobile Safari | WebDriver could not open the simulator. [`safari-phone.js`](browsers/safari-phone.js) was added to a copy of the page, where it clicks what a visitor would click. [`safari-phone-serve.py`](browsers/safari-phone-serve.py) served the copy and saved what the script posted | [`logs/safari-iphone-17.jsonl`](logs/safari-iphone-17.jsonl) and [`logs/safari-iphone-se.jsonl`](logs/safari-iphone-se.jsonl): one exact answer at each of degrees I to VII, all 533 questions in the list, and a free question |
+| Window sizes | [`window-sizes.cjs`](browsers/window-sizes.cjs), in Chrome: empty cache entries stand in for saved bundles, so nothing downloads | [`logs/window-sizes.txt`](logs/window-sizes.txt): 162 lines, then "all states fit" |
+
+The phone logs carry a field `fits` that is false at some steps: degrees II to VII on the iPhone SE, degree VI on the iPhone 17, and the free answer on both. The record has no explanation for it. In the same logs `scroll` is 0 at every step, and the Chrome run reports 375 × 548 and 402 × 714 as fitting.
 
 - **Why the preview failed on a phone.** The page asks for weight bundles without credentials. The preview served the bundles from the same private host as the page, which redirects a request without credentials to a sign-in page. From the Hub this cannot happen.
 
