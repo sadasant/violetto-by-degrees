@@ -70,6 +70,8 @@ All 533 listed questions have recordings, each made on the weights of its own de
 
 ## Inspect or reproduce a measurement
 
+How the degrees and the routes were found, and every experiment run since, is indexed in [`research/README.md`](research/README.md).
+
 `recipe/ranges.json.gz` maps every pack to `[offset, rows, stride, width]` records in the source GGUF. `stages.json` adds only new pack IDs at each degree. The vocabulary is cut into pages `t0` to `t592`, each written field by field so it compresses nearly as well as a whole slab. To rebuild from the [pinned source GGUF](https://huggingface.co/mradermacher/limite-1b-violetto-GGUF/tree/aadad2620806b669ea81ac50f67749aacaed6d04) and independently reconstruct the full image, allow about 1.4 GB of disk space. If you have the GGUF, pass its path after `--rebuild-bank`. Rebuilt bundles stay in `build/bank/`: local gzip versions can produce different compressed bytes, and must not overwrite the site’s published index.
 
 ```sh
