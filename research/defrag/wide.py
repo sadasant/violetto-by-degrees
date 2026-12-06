@@ -30,32 +30,28 @@ WORDINGS = dict(LG=('comparison-2', 'comparison-3'), SL=('comparison-0', 'compar
                 IS=('parity-0', 'parity-1'), SUM=('parity-6', 'parity-7'), MEMBER=('parity-2', 'parity-3'),
                 ENTRIES=('counting-1',), NUMBERS=('counting-6',), HD=('arithmetic-6', 'arithmetic-7'))
 NEW = ['YN', 'SUB', 'AWAY', 'DIST', 'IS', 'SUM', 'MEMBER', 'ENTRIES', 'NUMBERS']
-members = {w: [i for i, p in enumerate(pool) if p['form'] in forms] for w, forms in WORDINGS.items()}
 
-def pick(w, n):
-    """One question from each of the wording's forms in turn, sturdiest first, as the ladder chose its targets."""
-    forms = [sorted((i for i in members[w] if pool[i]['form'] == f), key=lambda i: -pool[i]['full_margin']) for f in WORDINGS[w]]
+def pick(forms, n):
+    """One question from each of the forms in turn, sturdiest first, as the ladder chose its targets."""
+    forms = [sorted((i for i, p in enumerate(pool) if p['form'] == f), key=lambda i: -pool[i]['full_margin']) for f in forms]
     seq = []; depth = 0
     while len(seq) < n and any(len(f) > depth for f in forms):
         seq += [f[depth] for f in forms if len(f) > depth]; depth += 1
     return seq[:n]
 
-targets = {w: pick(w, N) for w in WORDINGS}
+targets = {w: pick(forms, N) for w, forms in WORDINGS.items()}
 # name, wording, seed, share of the whole model's margin a target must keep while learning
 JOBS = dict(a=[('SLf', 'SL', 0, 0.9), ('SLf2', 'SL', 1, 0.9)] + [(w, w, 0, 0.6) for w in NEW],
             b=[('HD2', 'HD', 1, 0.6)] + [(w + '2', w, 1, 0.6) for w in NEW],
             c=[('%s%d' % (w, s + 1), w, s, 0.6) for s in (2, 3, 4) for w in ('LG', 'SL')])
 
-if __name__ == '__main__':
-    stage = sys.argv[1]
-    if '--plan' in sys.argv:
-        for w in WORDINGS: print(w, len(members[w]), 'in the pool,', len(targets[w]), 'targets;', [(pool[i]['q'][:44], round(pool[i]['full_margin'], 2)) for i in targets[w][:3]])
-        print([j[0] for j in JOBS[stage]]); sys.exit()
-    state = json.load(open(STATE)) if STATE.exists() else {}
-    state.setdefault('targets', {w: [pool[i]['id'] for i in targets[w]] for w in WORDINGS}); state.setdefault('masks', {})
+def run(jobs, targets, state_path):
+    """Learn each job's mask on top of degree I, ask it the whole pool on the 4-bit file, and store it. Jobs already stored are skipped."""
+    state = json.load(open(state_path)) if state_path.exists() else {}
+    state.setdefault('targets', {w: [pool[i]['id'] for i in t] for w, t in targets.items()}); state.setdefault('masks', {})
     floor = set(json.load(open(HERE.parent/'ladder/ladder.json'))['rungs'][0]['packs'])          # degree I
     t0 = time.time(); g = None
-    for name, w, seed, share in JOBS[stage]:
+    for name, w, seed, share in jobs:
         if name in state['masks']: continue
         g = g or Gated(load()); t = time.time(); print('learn', name, round(time.time() - t0), flush=True)
         tau = {i: min(2.0, share * pool[i]['full_margin']) for i in range(len(pool)) if pool[i]['full_margin'] is not None}
@@ -64,6 +60,15 @@ if __name__ == '__main__':
         lab = Lab(pool); lab.set(mask); r = lab.eval(range(len(pool))); lab.close()   # the bench is up only while it is asked: learning needs the memory
         exact = {pool[x['i']]['id']: round(min(x['margin']), 3) for x in r if x['exact']}
         state['masks'][name] = dict(wording=w, seed=seed, share=share, packs=sorted(mask), net_mb=round(mb(mask), 2), seconds=seconds, exact=exact)
-        json.dump(state, open(STATE, 'w'))
+        json.dump(state, open(state_path, 'w'))
         print('mask', name, round(mb(mask), 1), 'MB', sum(pool[i]['id'] in exact for i in targets[w]), 'of', len(targets[w]), 'targets,', len(exact), 'exact', round(time.time() - t0), flush=True)
     print('done', flush=True)
+
+def plan(wordings, targets, jobs):
+    for w in wordings: print(w, sum(p['form'] in wordings[w] for p in pool), 'in the pool,', len(targets[w]), 'targets;', [(pool[i]['q'][:44], round(pool[i]['full_margin'], 2)) for i in targets[w][:3]])
+    print([j[0] for j in jobs])
+
+if __name__ == '__main__':
+    stage = sys.argv[1]
+    if '--plan' in sys.argv: plan(WORDINGS, targets, JOBS[stage])
+    else: run(JOBS[stage], targets, STATE)
