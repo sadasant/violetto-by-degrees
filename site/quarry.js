@@ -283,7 +283,11 @@ for (const box of [column, document.querySelector('.entry')]) room.observe(box);
 
 // One line under the question says what the stones are showing at this moment.
 const used = 'Fine lines: every row this answer used.';
-const key = (text) => ($('legend').textContent = text);
+const mapRest = 'On the map, dim packs are missing; lighter packs are saved here.';
+function key(text, map = 'White on the map: vocabulary packs used for this answer.') {
+  $('legend').textContent = text;
+  $('map-key').textContent = map;
+}
 function restKey() {
   key(
     !saved.size
@@ -291,6 +295,7 @@ function restKey() {
       : missing(top()).length
         ? 'Stones: weight packs saved here. Faint outlines: the rest.'
         : 'Each stone is one weight pack. The five tallest hold the vocabulary.',
+    mapRest,
   );
 }
 function resumeCaption() {
@@ -412,24 +417,38 @@ async function run(q) {
   }
   caption(
     `Degree ${stages[q.stage]}`,
-    cost ? 'The quarry is rising.' : walking ? 'The quarry walks by.' : 'The stones are still.',
+    cost ? 'Preparing the download.' : 'Preparing Violetto.',
     q.id === 'raise' ? `Bringing degree ${roman[q.stage]} here.` : q.q,
   );
   restKey();
-  if (cost) key('A stone rises when its pack is checked and saved here.');
-  else if (walking && way) key(`On the way, heavier edges: one route for ${q.kind}.`);
+  if (cost) key('A stone rises when its pack is checked and saved here.', mapRest);
+  else if (walking && way) key(`On the way, heavier edges: one route for ${q.kind}.`, mapRest);
   $('title').focus({ preventScroll: true });
   function phase(label) {
     step = `Degree ${stages[q.stage].split(' ╱ ')[0]} · ${label}`;
     record(`In progress · ${step}`);
+    const headlines = {
+      'Downloading and unpacking': q.id === 'raise' ? 'Downloading the next degree…' : 'Downloading and unpacking…',
+      'Writing the model file': 'Writing the temporary model file…',
+      'Opening the model': 'Opening Violetto on this device…',
+      'Generating an answer': 'Violetto is reading.',
+    };
+    $('title').textContent = headlines[label] ?? `${label}…`;
+    if (label === 'Opening the model') {
+      $('pause').hidden = true;
+      controller = null;
+    }
   }
   const progress = () => {
-    $('status').textContent =
-      cost && missing(q.stage).length
-        ? `${mb(cost - bytes(missing(q.stage)))} of ${mb(cost)} saved for this degree.`
-        : q.id === 'raise'
-          ? ''
-          : 'Opening the saved weights on this device…';
+    if (cost) {
+      const left = bytes(missing(q.stage));
+      $('status').textContent = `${mb(cost - left)} of ${mb(cost)} saved for this degree.`;
+      if (!left && q.id !== 'raise') {
+        $('title').textContent = 'Unpacking saved weights…';
+        $('pause').textContent = 'Cancel';
+        restKey();
+      }
+    }
   };
   const arrived = (hash) => {
     if (!saved.has(hash)) {
@@ -469,24 +488,9 @@ async function run(q) {
       $('pause').textContent = cost ? 'Pause download' : 'Cancel';
       $('pause').hidden = false;
       progress();
-      slice = await openSlice(
-        request(q.stage),
-        controller.signal,
-        arrived,
-        (label) => {
-          phase(label);
-          if (label === 'Writing the model file')
-            $('status').textContent = 'Writing the temporary model file…';
-          if (label === 'Opening the model') {
-            $('pause').hidden = true;
-            controller = null;
-            $('status').textContent = 'Opening Violetto on this device…';
-          }
-        },
-      );
+      slice = await openSlice(request(q.stage), controller.signal, arrived, phase);
       loaded = q.stage;
     }
-    $('title').textContent = 'Violetto is reading.';
     $('title').setAttribute('aria-busy', 'true'); // Announce the finished answer, not each token.
     $('status').textContent = '';
     key(
@@ -620,7 +624,7 @@ function sheet({ id, size, group, here, kin, marked, share, rows, page, shelved 
   const [kind, name, family, says] = holds[id[0]](...(id.match(/\d+/g) ?? [])),
     others = group ? group.members.length - 1 : 0;
   $('stone-kind').textContent = `${kind} ╱ stone ${count(chosen + 1)} of ${count(bank.order.length)}`;
-  $('stone-name').textContent = name;
+  if ($('stone-name').textContent !== name) $('stone-name').textContent = name;
   $('stone-says').textContent = says;
   const facts = [
     ['Lit above', `${family}: ${count(kin[0])} stone${kin[0] > 1 ? 's' : ''}, ${weigh(kin[1])}, ${count(kin[2])} here`],
@@ -706,7 +710,7 @@ async function showRoute(i, dir = 1) {
       r.also.length ? ` Also ${r.also.map(([kind, a, n]) => `${a} of ${n} of ${kind}`).join(' and ')}.` : ''
     } ${count(here)} of them are here.`,
   );
-  key('Heavier edges: the stones on this route. The rest stand back.');
+  key('Heavier edges: the stones on this route. The rest stand back.', 'Highlighted on the map: packs on this route. The rest are dimmed.');
 }
 $('route-open').onclick = () => showRoute(Infinity);
 $('route').onclick = (e) => {
@@ -722,10 +726,14 @@ addEventListener('keydown', (e) => {
   }
 });
 function choose(i) {
+  const opening = chosen < 0;
   chosen = i;
   $('stone').hidden = i < 0; // The stylesheet hides the writing while a sheet is open.
   scene.select(i, sheet);
+  if (i < 0) $('inspect').focus({ preventScroll: true });
+  else if (opening) $('stone-name').focus();
 }
+$('inspect').onclick = () => choose(0);
 $('stone').onclick = (e) => {
   const step = e.target.dataset.step;
   if (step) choose(+step ? (chosen + +step + bank.order.length) % bank.order.length : -1);
@@ -746,7 +754,6 @@ addEventListener('pointerup', (e) => {
   if (i >= 0 || chosen >= 0) choose(i === chosen ? -1 : i); // The same stone again, or open ground, puts the sheet back.
 });
 if (matchMedia('(hover: hover)').matches) {
-  $('hint').textContent = $('hint').textContent.replace('Tap', 'Click');
   addEventListener('pointermove', (e) => {
     document.documentElement.style.cursor = stoneAt(e) < 0 ? '' : 'pointer';
   });
@@ -803,6 +810,7 @@ async function initialize() {
   }
   // Every pack has an outline before any weights arrive, so the quarry opens on a first visit too.
   openScene();
+  $('inspect').hidden = false;
   const requests = await firstRequests;
   if (requests.length || !firstVisit) {
     saved = hashes(requests);

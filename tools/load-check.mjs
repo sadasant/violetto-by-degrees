@@ -13,9 +13,10 @@ const bundled = mode === 'bundled';
 // And for the walks, between routes and on a change of kind, which repeat the quarry down the aisle:
 // 13 KB as text, 2.7 KB compressed. And for an answer's marks, which come and go gradually, and their rows
 // drawn as hair fissures: 4.1 KB as text. And for a menu that keeps every way on in view in any window:
-// 1.7 KB as text, 0.3 KB compressed.
-const staticBudget = 298_000,
-  bundledBudget = 103_600;
+// 1.7 KB as text, 0.3 KB compressed. The short landscape layout, map key and keyboard inspector
+// add another 1.3 KB as text, 0.4 KB compressed.
+const staticBudget = 299_500,
+  bundledBudget = 104_100;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
 async function visit(prepare) {
   const context = await browser.newContext();
@@ -69,11 +70,28 @@ try {
   // arrival, to outline the packs that are not here yet, so both say when they cannot.
   const plain = await visit((context) =>
     context.addInitScript(() => {
-      HTMLCanvasElement.prototype.getContext = () => null;
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+        return type === 'webgl2' ? null : get.call(this, type, ...args);
+      };
     }),
   );
   await plain.page.locator('#render-note').waitFor({ state: 'visible' });
   assert.equal(await plain.page.locator('#choices button').count(), 1);
+  assert.match(await plain.page.locator('#render-note').innerText(), /map/i);
+  assert.equal(await plain.page.locator('#legend').isVisible(), false);
+  // Enter the file without a pointer, step to the next pack, and return to the same control.
+  const keys = plain.page.keyboard;
+  await keys.press('Tab');
+  await keys.press('Enter');
+  assert.equal(await plain.page.locator('#stone-name:focus').innerText(), 'File header');
+  await keys.press('Tab'); // Previous
+  await keys.press('Tab'); // Next
+  await keys.press('Enter');
+  assert.match(await plain.page.locator('#stone-kind').innerText(), /stone 2 of /i);
+  await keys.press('Escape');
+  assert.equal(await plain.page.locator('#stone').isVisible(), false);
+  assert.equal(await plain.page.locator('#inspect:focus').count(), 1);
   await plain.context.close();
 
   // Saved bundles restore their stones and questions, with or without a last-run record.
@@ -107,8 +125,11 @@ try {
   // to the menu once pushed the others under the fold at 31 of 162 window sizes and degrees.
   if (!bundled) {
     const { context, page } = await visit();
-    const windows = [[320, 568], [375, 548], [390, 664], [768, 1024], [1024, 768], [1280, 720]];
-    for (let here = 1; here <= 8; here++) {
+    const windows = [
+      [320, 568], [375, 548], [390, 664], [480, 340], [560, 340], [600, 340], [667, 375], [680, 400],
+      [768, 1024], [1024, 768], [1280, 720],
+    ];
+    for (let here = 0; here <= 8; here++) {
       await page.evaluate(async (here) => {
         const bank = await (await fetch('./bank/index.json')).json();
         const cache = await caches.open(`violetto-degrees-v2:${new URL('.', location.href).pathname}`);
@@ -117,7 +138,7 @@ try {
         localStorage.setItem('violetto-quarry:last-run', 'Completed · Degree I');
       }, here);
       await page.reload();
-      await page.locator(here < 8 ? '#choices .raise' : '#free').waitFor();
+      await page.locator(!here ? '#choices .choice' : here < 8 ? '#choices .raise' : '#free').waitFor();
       for (const [width, height] of windows) {
         await page.setViewportSize({ width, height });
         const state = await page.evaluate(async () => {
@@ -136,7 +157,7 @@ try {
         });
         const where = `${width} × ${height} with ${here} degree${here > 1 ? 's' : ''} here`;
         assert.deepEqual(state.under, [], `${where}: under the fold`);
-        assert(here === 8 || state.samples, `${where}: no new question is offered`);
+        assert(!here || here === 8 || state.samples, `${where}: no new question is offered`);
         assert.equal(state.scrolls, 0, `${where}: the page scrolls`);
       }
     }
@@ -145,7 +166,7 @@ try {
   console.log(
     bundled
       ? `Bundled entry: one request, ${load.compressed} bytes compressed`
-      : `Static entry: ${requests.length} requests, ${load.bytes} bytes, all found from the document; every way on in view at 48 windows and degrees`,
+      : `Static entry: ${requests.length} requests, ${load.bytes} bytes, all found from the document; every way on in view from first visit to degree VIII`,
   );
 } finally {
   await browser.close();

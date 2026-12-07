@@ -70,13 +70,24 @@ header {
   background: #000c;
   outline: 1px solid #46473f;
 }
-#count {
+.plan figcaption {
   margin-top: 5px;
-  text-align: right;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: end;
   font: 11px/1.4 var(--mono);
   letter-spacing: 0.035em;
   color: var(--pencil);
   text-shadow: 0 0 5px #000, 0 0 5px #000;
+}
+#inspect {
+  min-height: 28px;
+  width: max-content;
+  text-decoration: underline;
+  text-shadow: inherit;
+}
+body:has(#stone:not([hidden])) #inspect {
+  visibility: hidden;
 }
 .signature {
   display: flex;
@@ -304,6 +315,7 @@ h1.writing.more {
   color: var(--secondary-ink);
 }
 footer {
+  position: relative; /* Keep its touch target above the scrollable sheet's fade. */
   background: linear-gradient(to right, #c7c5bd var(--saved, 0%), #aba99b41 0) left top / 100% 1px no-repeat;
   padding-top: 10px;
   color: var(--pencil);
@@ -414,8 +426,8 @@ footer {
 #saved-choices details[open] {
   margin-bottom: 10px;
 }
-/* Without the 3D view there is no stone to tap. */
-#field[hidden] ~ main #hint {
+/* The map has its own legend, with no 3D marks or recording to replay. */
+#field[hidden] ~ main .key {
   display: none;
 }
 /* One stone's sheet takes the place of the writing, in the same two columns. The writing keeps
@@ -459,7 +471,7 @@ main:has(#stone:not([hidden])) > :not(#stone) {
   gap: 0 22px;
 }
 /* A route is shown: its three ways on take the place of the questions. */
-.leaf.route :is(#instruction, #choices, #free, #shelf-open, #route-open, #answer, #hint) {
+.leaf.route :is(#instruction, #choices, #free, #shelf-open, #route-open, #answer) {
   display: none;
 }
 #stone .minor {
@@ -568,7 +580,7 @@ dialog .close {
     font-size: 11px;
   }
 }
-@media (max-width: 680px) {
+@media (max-width: 680px) and (orientation: portrait), (max-width: 559px) {
   /* Room for the three first questions, and no more than that until the window is tall:
      the stones get the rest. */
   main {
@@ -591,10 +603,6 @@ dialog .close {
   #line,
   #stone-says {
     font-size: 16px;
-  }
-  /* The three first questions need the hint's line. */
-  .leaf:has(#choices > :nth-child(3)) #hint {
-    display: none;
   }
   .choice,
   .action-link,
@@ -653,5 +661,29 @@ dialog .close {
   .plan {
     margin-top: 4px;
     width: 124px;
+  }
+}
+@media (min-width: 560px) and (max-width: 680px) and (orientation: landscape) {
+  .leaf,
+  #stone {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 8px 3vw;
+  }
+  #shelf-open i {
+    display: none;
+  }
+  .raise small {
+    white-space: normal;
+    text-align: right;
+  }
+}
+@media (max-width: 559px) and (orientation: landscape) {
+  .leaf:has(#choices button, #free:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .action {
+    order: -1;
   }
 }
