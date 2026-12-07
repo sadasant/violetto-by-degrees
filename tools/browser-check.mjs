@@ -180,6 +180,12 @@ try {
   assert.deepEqual(weights(), beforePause);
   // Unfinished requests may legitimately be retried; count duplicates from resume.
   requests.length = 0;
+  // A fast disk may only show the writing phase briefly. Keep the headline changes in order.
+  await page.evaluate(() => {
+    const title = document.querySelector('#title');
+    window.headlines = [];
+    new MutationObserver(() => window.headlines.push(title.textContent)).observe(title, { childList: true });
+  });
   await Promise.all([
     page.waitForFunction(
       // The answer is written in the headline while it is generated, with a leader to its row.
@@ -190,6 +196,9 @@ try {
     ),
     fromMenu(first.id),
   ]);
+  const headlines = await page.evaluate(() => window.headlines);
+  const writing = headlines.indexOf('Writing the temporary model file…');
+  assert(writing >= 0 && headlines.indexOf('Opening Violetto on this device…') > writing, headlines.join(' → '));
   assert.equal(await page.locator('#title').innerText(), '6');
   assert.equal(await page.locator('#held').innerText(), held(0));
   const survey = page.locator('#survey'),
@@ -327,7 +336,7 @@ try {
   await page.locator(`#choices [data-question="${first.id}"]`).click();
   assert.equal(await page.locator('#pause').isVisible(), false, 'No download before the inventory is known');
   await page.evaluate(() => window.finishListing());
-  await page.getByText('The stones are still.', { exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Unpacking saved weights…' }).waitFor();
   assert.equal(await page.locator('#count').innerText(), `${bank.order.length.toLocaleString('en-US')} stones`);
   await page.locator('#shelf-open').waitFor({ timeout: 180000 });
   assert.equal(await page.locator('#status').textContent(), '');

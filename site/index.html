@@ -22,7 +22,10 @@
       <div class="signature"><span>Violetto</span><small>by degrees</small></div>
       <figure class="plan">
         <canvas id="map" aria-hidden="true"></canvas>
-        <figcaption id="count">0 stones</figcaption>
+        <figcaption>
+          <span id="count">0 stones</span>
+          <button id="inspect" aria-controls="stone" hidden>Inspect a stone</button>
+        </figcaption>
       </figure>
     </header>
     <main>
@@ -36,9 +39,8 @@
             <span id="legend"></span>
             <button id="survey" type="button" hidden>Replay the recording</button>
           </p>
-          <p id="hint" class="label">Tap a stone to see what it holds.</p>
           <p id="render-note" class="label" hidden>
-            3D is unavailable. The map and the ledger still follow every saved pack.
+            3D is unavailable. <span id="map-key"></span>
           </p>
         </div>
         <div class="action">
@@ -75,7 +77,7 @@
       <section id="stone" aria-label="The chosen stone" hidden>
         <div>
           <p class="folio" id="stone-kind"></p>
-          <h2 id="stone-name"></h2>
+          <h2 id="stone-name" tabindex="-1" aria-live="polite"></h2>
           <p id="stone-says"></p>
         </div>
         <dl id="stone-facts"></dl>
@@ -131,7 +133,7 @@
         rows. Stones without a mark dim while an answer’s marks show. They still take part in it.
       </p>
       <p>
-        Tap a stone to read what it holds. Its family stays lit while the rest stand back: one
+        Tap a stone or choose Inspect a stone to read what it holds. Its family stays lit while the rest stand back: one
         layer’s feed-forward packs, every attention pack, the vocabulary slabs or the
         value-embedding pages. The map marks the same family and rings the stone. Previous and
         next follow the model file’s order, not the ground.
