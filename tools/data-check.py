@@ -1,4 +1,5 @@
 """Check that the published index, questions, recordings and page copy still describe the same quarry."""
+import base64
 import csv
 import gzip
 import hashlib
@@ -20,6 +21,9 @@ def check():
         for key, _ in group['members']:
             if key in packs: raise ValueError('Pack published twice: '+key)
             packs[key] = group['stage']
+    hashes = json.loads((SITE/'pack-hashes.json').read_text())
+    if hashes.keys() != packs.keys() or not all(re.fullmatch(r'[0-9a-f]{64}', h) for h in hashes.values()):
+        raise ValueError('Every compressed pack needs one SHA-256 for range downloads')
     # A pack that moved to another degree would change what an earlier question downloads.
     if packs != {key: stage for stage, keys in enumerate(stages) for key in keys}: raise ValueError('Index and recipe disagree on which degree introduces a pack')
     # The stones: every pack except the pages of vocabulary rows, which fill the five slabs.
@@ -27,6 +31,21 @@ def check():
     if sorted(bank['order']) != sorted([key for key in packs if key[0] != 't'] + slabs): raise ValueError('Pack order is not the published packs with the vocabulary as five slabs')
     cells = {tuple(map(int, m.groups())) for m in (re.fullmatch(r'f(\d+)-(\d+)', key) for key in packs) if m}
     if cells != {(layer, group) for layer in range(48) for group in range(26)}: raise ValueError('Feed-forward packs do not match the recorded 48 × 26 groups')
+
+    # The explorer now runs these masks. Their order must agree with the native searches.
+    masks = {}
+    for name in ('packs', 'wide', 'map'):
+        masks.update(json.loads((ROOT/f'research/defrag/{name}.json').read_text())['masks'])
+    cases = [json.loads(line) for line in (ROOT/'research/fork/results.jsonl').read_text().splitlines()]
+    for route in json.loads((SITE/'routes.json').read_text()):
+        name = route['mask']
+        bits = base64.b64decode(route['bits'], validate=True)
+        active = {k for i, k in enumerate(bank['order']) if bits[i // 8] & (1 << (i % 8))}
+        if active != {k for k in masks[name]['packs'] if k[0] in 'afd'}:
+            raise ValueError('Route does not match the measured network: '+name)
+        trials = [p['runs'][name]['exact'] for p in cases if p['route'] == name]
+        if not trials or route['fresh'] != [sum(trials), len(trials)]:
+            raise ValueError('Route score differs from the new questions: '+name)
 
     # The live locator is only valid for contiguous pages of 256 value_embd rows.
     # Pinned GGUF: 151,680 rows of 144 quantized bytes, starting at offset 165,224,320.

@@ -5,9 +5,11 @@
 }
 :root {
   color-scheme: dark;
-  --ink: #e9e7df;
-  --pencil: #a09f96;
-  --secondary-ink: #b8b7ae;
+  --ink: #eee;
+  --pencil: #aaa;
+  --secondary-ink: #bbb;
+  accent-color: var(--ink);
+  font-variant-emoji: text;
   --paper: #000;
   --hand: Notebook, cursive;
   --reading: Georgia, 'Times New Roman', serif;
@@ -21,6 +23,11 @@
 }
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: #fff2;
+}
+::selection {
+  background: #eee;
+  color: #000;
 }
 [hidden] {
   display: none !important;
@@ -61,6 +68,7 @@ header {
 }
 /* The plan of the quarry, and how many of its stones are here. */
 .plan {
+  position: relative;
   margin: 6px 0 0;
   width: clamp(150px, 15vw, 216px);
 }
@@ -68,13 +76,14 @@ header {
   display: block;
   width: 100%;
   background: #000c;
-  outline: 1px solid #46473f;
+  outline: 1px solid #444;
 }
 .plan figcaption {
   margin-top: 5px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: end;
+  white-space: nowrap;
   font: 11px/1.4 var(--mono);
   letter-spacing: 0.035em;
   color: var(--pencil);
@@ -147,6 +156,7 @@ a {
   }
 }
 button:focus-visible,
+select:focus-visible,
 textarea:focus-visible,
 a:focus-visible {
   outline: 1px solid var(--ink);
@@ -209,12 +219,12 @@ main {
 }
 #leader polyline {
   fill: none;
-  stroke: #b7b6ac;
+  stroke: #bbb;
   stroke-dasharray: 3 4;
 }
 #leader circle {
   fill: none;
-  stroke: #d8d6cc;
+  stroke: #ddd;
 }
 /* One line of live writing. Its end stays in view; room above and below keeps tall strokes whole. */
 h1.writing {
@@ -316,18 +326,154 @@ h1.writing.more {
 }
 footer {
   position: relative; /* Keep its touch target above the scrollable sheet's fade. */
-  background: linear-gradient(to right, #c7c5bd var(--saved, 0%), #aba99b41 0) left top / 100% 1px no-repeat;
+  background: linear-gradient(to right, #ccc var(--saved, 0%), #333 0) left top / 100% 1px no-repeat;
   padding-top: 10px;
   color: var(--pencil);
   letter-spacing: 0.035em;
   font-size: 11px;
 }
-#notes-open {
+footer button {
   min-height: 0;
   padding-block: 19px 8px; /* A full touch target that stays inside the window. */
   margin-block: -19px -8px;
   letter-spacing: inherit;
   text-decoration: underline;
+}
+#line,
+#observation,
+#runs,
+#contrast {
+  overflow-wrap: anywhere;
+}
+.accent {
+  color: #fff;
+  font: 18px/1.35 var(--reading);
+  text-decoration: underline;
+  text-decoration-color: #888;
+}
+#search, .rail, .under, #progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+#search, .rail {
+  min-height: 50px;
+  border-bottom: 1px solid #777;
+  transition: border-color .2s;
+}
+#search button, .rail button {
+  flex: none;
+  text-decoration: none;
+}
+#search button {
+  min-width: 48px;
+  text-align: right;
+}
+#search:focus-within {
+  border-color: white;
+}
+#question {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 21px/1.45 var(--reading);
+  padding: 8px 0;
+  outline: none;
+}
+#question::placeholder {
+  color: var(--secondary-ink);
+  font-style: italic;
+}
+.under {
+  flex-wrap: wrap;
+  text-align: left;
+}
+.under button {
+  font: 12px/1.4 var(--mono);
+  color: var(--secondary-ink);
+  text-decoration: underline;
+  margin-left: auto;
+}
+.under .label, #contrast, #storage {
+  margin: 10px 0;
+}
+#storage {
+  white-space: pre-line;
+  text-wrap: balance;
+  margin: 6px 0 0;
+}
+#progress {
+  min-height: 50px;
+  background: linear-gradient(to right, white var(--done), #555 0) left bottom / 100% 1px no-repeat;
+}
+#amount {
+  margin: 0;
+}
+#menu {
+  width: 300px;
+}
+#menu > button, #paths .choice {
+  border-top: 1px solid #333;
+  width: 100%;
+  text-align: left;
+  font-size: 17px;
+}
+#menu > button:hover, #runs [aria-pressed=true] {
+  text-decoration: underline;
+}
+#paths .choice span {
+  text-decoration-color: transparent;
+}
+#paths .choice:hover span, #search button:hover, .rail button:hover {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+}
+select {
+  color: var(--ink);
+  font: 16px/1.4 var(--reading);
+  background: #000;
+  border: none;
+  padding: 0 4px 0 0;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+#cross {
+  text-decoration: underline;
+}
+#runs {
+  max-height: 20svh;
+  overflow-y: auto;
+  margin: 10px 0;
+}
+#runs button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 6px 0;
+  border-bottom: 1px solid #333;
+}
+#observation {
+  white-space: pre-line;
+  margin: 0.8em 0;
+}
+#book {
+  width: 500px;
+  max-height: 92svh;
+}
+@media (max-width: 440px) {
+  footer {
+    gap: 6px;
+    letter-spacing: 0;
+    font-size: 10px;
+  }
+  footer button {
+    flex: none;
+  }
 }
 /* The answer takes the room its column has left, and scrolls there. In a window too small for
    the rest, each column scrolls by itself. */
@@ -503,7 +649,7 @@ textarea {
   margin: 0.2em 0;
   background: var(--paper);
   border: 0;
-  border-bottom: 1px solid #a5a59a;
+  border-bottom: 1px solid #aaa;
   resize: none;
   field-sizing: content; /* Where supported, the box grows with a longer question. */
   max-height: 5.6em;
@@ -520,7 +666,7 @@ textarea {
 dialog {
   color: var(--ink);
   background: var(--paper);
-  border: 1px solid #46473f;
+  border: 1px solid #444;
   max-width: min(510px, calc(100% - 28px));
   max-height: 78svh;
   padding: 26px 30px 22px;
@@ -568,9 +714,38 @@ dialog .close {
     display: none;
   }
 }
-@media (max-width: 350px) {
+@media (max-width: 420px) {
   #shelf-open i {
     display: none;
+  }
+  .ways {
+    column-gap: 12px;
+  }
+}
+@media (max-width: 350px), (min-width: 560px) and (max-width: 910px) {
+  #route-open span {
+    display: none;
+  }
+  #route-open::first-letter {
+    text-transform: uppercase;
+  }
+}
+@media (max-width: 350px) {
+  .leaf.tight #choices .choice {
+    padding-block: 3px;
+    line-height: 1.3;
+  }
+  .leaf.tight .entry {
+    padding-bottom: 4px;
+  }
+  .leaf.tight #line {
+    margin-top: 3px;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .leaf.tight .key {
+    font-size: 11px;
+    line-height: 1.3;
   }
   /* Keep the cost of the next degree on the line of its button. */
   .choice {
@@ -672,6 +847,12 @@ dialog .close {
   #shelf-open i {
     display: none;
   }
+  #choices .choice {
+    min-height: 40px;
+    font-size: 16px;
+    line-height: 1.3;
+    padding-block: 3px;
+  }
   .raise small {
     white-space: normal;
     text-align: right;
@@ -685,5 +866,88 @@ dialog .close {
   }
   .action {
     order: -1;
+  }
+}
+/* One writing line in the aisle. Keep the camera and the line still as a question
+   becomes a download, then an answer. Only long questions and experiments scroll. */
+body:not(.guided) main {
+  height: clamp(min(330px, 65svh), 37svh, 380px);
+  min-height: 246px;
+}
+body:not(.guided) .leaf {
+  display: block;
+  align-self: center;
+  width: min(100%, 540px);
+  text-align: center;
+  overflow: hidden auto;
+  padding: 16px 4px 4px;
+}
+body:not(.guided) :is(.entry, .action) {
+  overflow: visible;
+}
+body:not(.guided) .entry {
+  min-height: clamp(106px, 14svh, 138px);
+  padding-bottom: 8px;
+}
+body:not(.guided) h1 {
+  font-size: clamp(35px, 7svh, 56px);
+}
+body:not(.guided) :is(#held, .key, #inspect span), :is(#line, #folio, #quote, #storage, #hint):empty {
+  display: none;
+}
+body:not(.guided) #inspect {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.plan:has(#inspect:is(:hover, :focus-visible)) #map {
+  outline-color: var(--ink);
+}
+body:not(.guided) footer {
+  background: none;
+  font-size: 12px;
+}
+.leaf:has(#explore[hidden], #experiment[hidden]) + footer #again {
+  display: none;
+}
+#again, #menu-open {
+  margin-left: auto;
+}
+#menu-open {
+  min-width: 44px;
+  text-align: right;
+}
+body:not(.guided) #pause {
+  align-self: center;
+  font: 12px var(--mono);
+}
+@media (max-width: 680px) {
+  body:not(.guided) h1 {
+    font-size: min(42px, 10vw);
+  }
+  body:not(.guided) .entry {
+    min-height: 92px;
+  }
+  #question, .accent {
+    font-size: 17px;
+  }
+  #storage, .under .label, .under button, #amount {
+    font-size: 11px;
+  }
+}
+@media (max-height: 510px) {
+  body:not(.guided) .leaf {
+    padding-top: 6px;
+  }
+  body:not(.guided) h1 {
+    font-size: 28px;
+  }
+  body:not(.guided) .entry {
+    min-height: 64px;
+    padding-bottom: 2px;
+  }
+  body:not(.guided) #line, #storage {
+    margin-top: 2px;
+    line-height: 1.3;
   }
 }

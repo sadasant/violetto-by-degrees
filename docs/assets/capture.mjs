@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
-const base = process.argv[2] || 'http://localhost:8000',
+const base = new URL('#degrees', process.argv[2] || 'http://localhost:8000').href,
   only = process.argv[3],
   here = dirname(fileURLToPath(import.meta.url)),
   work = await mkdtemp(join(tmpdir(), 'quarry-capture-'));
@@ -58,7 +58,14 @@ async function stills() {
     await writeFile(file, picture ?? (await page.screenshot()));
     execFileSync('magick', [file, '-dither', 'None', '-colors', '96', `png8:${file}`]);
   };
-  await page.goto(base);
+  await page.goto(new URL('', base).href);
+  await page.locator('#question').fill('6 × 7');
+  await page.locator('#search button').click();
+  await page.locator('#accept').waitFor();
+  await page.waitForTimeout(1500);
+  await shot('explore');
+  await page.locator('#menu-open').click();
+  await page.locator('#mode').click();
   await page.locator('#choices button').first().waitFor();
   await page.waitForTimeout(1500);
   await shot('first-visit'); // Nothing is here: every pack stands in outline.

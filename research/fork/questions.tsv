@@ -1,0 +1,55 @@
+route	answer	template	reworded
+SEQ	19	The sequence is 13, 15, 17. If it continues by twos, what comes next?	Counting up by two: 13, 15, 17. What comes next?
+SEQ	8	The sequence is 2, 4, 6. If it continues by twos, what comes next?	Counting up by two: 2, 4, 6. What comes next?
+SEQ	26	The sequence is 20, 22, 24. If it continues by twos, what comes next?	Counting up by two: 20, 22, 24. What comes next?
+SEQ	43	The sequence is 37, 39, 41. If it continues by twos, what comes next?	Counting up by two: 37, 39, 41. What comes next?
+SLf	7	Which value is smaller: 7 or 15?	Of 7 and 15, which is smaller?
+SLf	15	Which value is larger: 7 or 15?	Of 7 and 15, which is larger?
+SLf	13	Which value is smaller: 24 or 13?	Of 24 and 13, which is smaller?
+SLf	24	Which value is larger: 24 or 13?	Of 24 and 13, which is larger?
+NEXT	15	What integer immediately follows 14?	Which number comes right after 14?
+NEXT	13	What integer immediately precedes 14?	Which number comes right before 14?
+NEXT	40	What integer immediately follows 39?	Which number comes right after 39?
+NEXT	38	What integer immediately precedes 39?	Which number comes right before 39?
+LG5	7	Take the least of these integers: 7, 19, 12.	Which is the smallest of 7, 19 and 12?
+LG5	19	Take the greatest of these integers: 7, 19, 12.	Which is the largest of 7, 19 and 12?
+LG5	8	Take the least of these integers: 21, 8, 16.	Which is the smallest of 21, 8 and 16?
+LG5	21	Take the greatest of these integers: 21, 8, 16.	Which is the largest of 21, 8 and 16?
+ADD	9	Calculate the sum of 4 and 5.	What is 4 plus 5?
+ADD	23	Calculate the sum of 17 and 6.	What is 17 plus 6?
+ADD	32	Calculate the sum of 28 and 4.	What is 28 plus 4?
+ADD	31	Calculate the sum of 23 and 8.	What is 23 plus 8?
+MUL2	42	Calculate 6 multiplied by 7.	What is 6 times 7?
+MUL2	52	Calculate 13 multiplied by 4.	What is 13 times 4?
+MUL2	72	Calculate 24 multiplied by 3.	What is 24 times 3?
+MUL2	152	Calculate 19 multiplied by 8.	What is 19 times 8?
+ZERO	9	Add zero to 9. What do you get?	What is 9 plus zero?
+ZERO	23	Add zero to 23. What do you get?	What is 23 plus zero?
+ONE	8	What is the product of 8 and one?	What is 8 times one?
+ONE	21	What is the product of 21 and one?	What is 21 times one?
+HD2	13	What is half the number 26?	What is half of 26?
+HD2	28	What is double the number 14?	What is twice 14?
+MEMBER	6	Find the even member of this trio: 9, 6, 11.	Which is even: 9, 6 or 11?
+MEMBER	17	Find the odd member of this trio: 17, 14, 12.	Which is odd: 17, 14 or 12?
+SUB2	9	Subtract 4 from 13.	What is 13 minus 4?
+SUB2	21	Subtract 6 from 27.	What is 27 minus 6?
+DIV	7	Find the whole-number quotient 28 ÷ 4.	What is 28 divided by 4?
+DIV	18	Find the whole-number quotient 90 ÷ 5.	What is 90 divided by 5?
+DIST	8	Compute the distance between 7 and 15 on the number line.	How far apart are 7 and 15?
+DIST	11	Compute the distance between 24 and 13 on the number line.	How far apart are 24 and 13?
+ENTRIES	3	How many entries are listed: map, nut, jar?	Count the items: map, nut, jar.
+ENTRIES	5	How many entries are listed: pin, jar, key, cup, star?	Count the items: pin, jar, key, cup, star.
+DIGITS2	3	How many decimal digits does 742 have?	Count the digits in 742.
+DIGITS2	6	How many decimal digits does 508219 have?	Count the digits in 508219.
+RANGE2	4	Count from 8 through 11, including both ends. How many integers is that?	How many integers are there from 8 to 11 inclusive?
+RANGE2	7	Count from 19 through 25, including both ends. How many integers is that?	How many integers are there from 19 to 25 inclusive?
+NUMBERS	4	Count the numbers in this list: 11, 34, 27, 3.	How many numbers are listed: 11, 34, 27, 3?
+NUMBERS	6	Count the numbers in this list: 9, 24, 46, 7, 14, 31.	How many numbers are listed: 9, 24, 46, 7, 14, 31?
+facts	3	How many sides does a triangle have?
+facts	8	How many legs does a spider have?
+facts	4	How many sides does a square have?
+facts	7	How many days are in a week?
+facts	12	How many months are in a year?
+facts	2	How many wheels does a bicycle have?
+facts	24	How many hours are in a day?
+facts	60	How many minutes are in an hour?

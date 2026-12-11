@@ -11,7 +11,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory site
 
 Visit `http://localhost:8000` on that computer and choose a question. To visit from a phone, serve **`site/` over HTTPS** and open the link directly in Safari or Chrome. Ordinary HTTP on a LAN IP does not provide the required browser APIs. There is no account, application server, API key, WebGPU requirement or cross-origin isolation requirement.
 
-Preparation installs only the SHA-256-checked wllama 4.0.0 runtime. Serve `site/`, including the published `bank/index.json`. You do not need the source GGUF, local `.bin` files or a Hugging Face token. The quarry fetches missing weight bundles from the [pinned public Hugging Face release](https://huggingface.co/sadasat/violetto-by-degrees/tree/ae68fb80ee7349b2f481e6585d2de99f42810f9e) only after a visitor chooses a download. Each file must match the index’s size and SHA-256 before it is saved. Returning visitors reuse their completed downloads on the same site and path.
+Preparation installs only the SHA-256-checked wllama 4.0.0 runtime. Serve `site/`, including `bank/index.json` and `pack-hashes.json`. You do not need the source GGUF, local `.bin` files or a Hugging Face token. The quarry fetches missing weights from the [pinned public Hugging Face release](https://huggingface.co/sadasat/violetto-by-degrees/tree/ae68fb80ee7349b2f481e6585d2de99f42810f9e) only after a visitor chooses a download.
+
+Mobile Safari can drop the `Range` header on a redirect. For partial bundles the worker follows the Hub redirect with a bodyless `HEAD` request, then asks the final host for just the selected bytes. If a proxy still strips the range, the worker stops. Reload and retry on the same site and path to reuse verified downloads. A preview and GitHub Pages have separate browser storage.
 
 Every push to `main` that changes the site publishes `site/` to GitHub Pages through `.github/workflows/pages.yml`, with the same checked runtime. The weights are not copied there; visitors still fetch them from the pinned Hub revision.
 
@@ -19,9 +21,17 @@ Every push to `main` that changes the site publishes `site/` to GitHub Pages thr
 
 For a high-latency dev preview, run `python3 tools/preview.py` instead of `http.server` (requires Bun; `PORT` defaults to 8000). The first HTML response includes the quarry code, styles, font, weight index and question list. Browsers can request it compressed and revalidate it on reload. The runtime and model weights still wait for a question; production uses the original static files.
 
-## The acceptance check: real inference
+## Check the first fork and the ladder
 
-To repeat the browser acceptance check, serve the prepared site in one terminal. In another, use Node 22+ with `npm install --no-save --package-lock=false playwright@1.62.1`, `npx playwright install chromium`, then `node tools/browser-check.mjs http://localhost:8000`. `CHROME_BIN` can name an existing Chrome executable. This runs real inference from the pinned Hub revision: pause and resume, all eight degrees with three questions each, two of them with the network disabled, the worked answer, free input and a stone’s sheet. It rejects a generation mismatch or duplicate weight request. `ALL=1` asks every listed question instead, about 12 seconds each, and `SHARD=0/3` takes every third for parallel runs.
+Serve the prepared static site in one terminal. In another, use Node 22+ with `npm install --no-save --package-lock=false playwright@1.62.1`, then `npx playwright install chromium`. Alternatively `CHROME_BIN` can name an existing Chrome executable. These checks use real weights from the pinned release:
+
+```sh
+node tools/worker-check.mjs http://localhost:8000
+node tools/explore-check.mjs http://localhost:8000
+node tools/browser-check.mjs http://localhost:8000
+```
+
+The worker check exercises range boundaries, bad responses, pause and resume, and assembly from a mix of cached packs and bundles. The exploration check opens two empty browsers, one with emulated touch, and compares the requested ranges with the selected masks. It disconnects, reloads, asks new questions and tests a crossing, an intervention, its reversal and a notebook replay. The guided check walks all eight degrees, including pause and resume, offline answers, worked and free input and a stone’s sheet. It rejects a generation mismatch or duplicate weight request. `ALL=1` asks every listed question instead, about 12 seconds each, and `SHARD=0/3` takes every third for parallel runs.
 
 ## Two checks that need no weights
 

@@ -1,8 +1,8 @@
 name: Acceptance
 
-# Real inference in Chromium: all eight degrees with three questions each, pause, resume, the
-# worked answer and free input. tools/browser-check.mjs with ALL=1 asks all 533 listed questions.
-# Each run downloads the 582 MB bank from the pinned Hub revision and takes several minutes,
+# Real inference in Chromium: the guided ladder and two separate exploratory downloads.
+# tools/browser-check.mjs with ALL=1 asks all 533 listed questions.
+# Each run downloads about 1.15 GB from the pinned Hub revision and takes several minutes,
 # so it follows only changes to the site or its check, or a manual run.
 on:
   workflow_dispatch:
@@ -10,6 +10,8 @@ on:
     paths:
       - site/**
       - tools/browser-check.mjs
+      - tools/explore-check.mjs
+      - tools/worker-check.mjs
       - tools/prepare.py
       - .github/workflows/acceptance.yml
 
@@ -34,8 +36,10 @@ jobs:
           python3 tools/prepare.py
           npm install --no-save --package-lock=false playwright@1.62.1
           npx playwright install --with-deps --only-shell chromium
-      - name: Walk the ladder
+      - name: Check selective downloads, explore offline and walk the ladder
         run: |
           python3 -m http.server 8000 --bind 127.0.0.1 --directory site &
           curl -sSf --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8000/
+          node tools/worker-check.mjs http://localhost:8000
+          node tools/explore-check.mjs http://localhost:8000
           node tools/browser-check.mjs http://localhost:8000

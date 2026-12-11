@@ -1,5 +1,6 @@
 import { recoverIdleImage, openSlice, download, generate } from './inference.js';
 import { quarry } from './volume.js';
+import { explorer } from './explore.js';
 
 const $ = (id) => document.getElementById(id),
   mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
@@ -7,10 +8,11 @@ let stages; // One name per degree, from how many questions it adds.
 let kinds; // Every kind of question: its listed questions, and the first degree with more than half of them.
 let lastKind; // The kind last asked stays open in the list.
 let asked; // The kind of the question last asked: where along the aisle the eye stands.
-let routes; // Once asked for: per kind, one set of the network's packs that answered it alone.
+let routes, lab, packs, degrees;
+let guided = location.hash === '#degrees';
 let routeAt = -1; // The route the quarry shows, if any.
 const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-const top = () => stages.length - 1;
+const top = () => degrees.length - 1;
 const reading = document.querySelectorAll('.entry, .action'); // The stones stay above these.
 const openScene = () =>
   (scene ??= quarry($('field'), bank, reading, $('leader'), document.querySelector('.signature'), $('map')));
@@ -44,10 +46,16 @@ function readRecord() {
     return null;
   }
 }
-const groupsFor = (stage) => bank.groups.filter((g) => g.stage <= stage);
-const missing = (stage) => groupsFor(stage).filter((g) => !saved.has(g.hash));
-const bytes = (groups) => groups.reduce((n, g) => n + g.size, 0);
-const hashes = (requests) => new Set(requests.map((r) => r.url.split('/').pop().split('.')[0]));
+const missing = (stage) => degrees[stage].filter((id) => !saved.has(id));
+const bytes = (ids) => ids.reduce((n, id) => n + packs.get(id), 0);
+// Old, whole bundles and individually fetched ranges share a single inventory.
+function inventory(requests) {
+  const files = new Set(requests.map((r) => r.url.split('/').pop()));
+  return new Set(bank.groups.flatMap((g) => {
+    const whole = files.has(`${g.hash}.bin`);
+    return g.members.map(([id]) => id).filter((id) => whole || files.has(`${id}.pack`));
+  }));
+}
 // A browser can take most of a second to open site storage for a new visitor. Ask now,
 // while the catalogs are still on their way.
 const cache = (async () => caches.open(cacheName))();
@@ -55,18 +63,17 @@ const savedRequests = async () => (await cache).keys();
 const firstRequests = savedRequests();
 firstRequests.catch(() => {}); // Reported at startup, where the menu waits for it.
 async function refreshSaved() {
-  saved = hashes(await savedRequests());
+  saved = inventory(await savedRequests());
 }
 function ledger(instant = false) {
-  const here = bank.groups.filter((g) => saved.has(g.hash));
+  const here = [...saved], total = bytes(degrees[top()]);
   if (here.length) openScene();
   scene?.reveal(saved, instant);
-  $('held').textContent = `${mb(bytes(here))} of ${mb(bytes(bank.groups))} here`;
+  $('held').textContent = `${mb(bytes(here))} of ${mb(total)} here`;
   // Pages of vocabulary rows are not stones of their own: together they are the five slabs.
-  const stones = here.reduce((s, g) => s + g.members.filter(([id]) => id[0] !== 't').length, 0) +
-    (here.some((g) => g.members.some(([id]) => id[0] === 't')) ? 5 : 0);
+  const stones = here.filter((id) => id[0] !== 't').length + (here.some((id) => id[0] === 't') ? 5 : 0);
   $('count').textContent = `${stones.toLocaleString('en-US')} stones`;
-  $('held').closest('footer').style.setProperty('--saved', `${(100 * bytes(here)) / bytes(bank.groups)}%`);
+  $('held').closest('footer').style.setProperty('--saved', `${(100 * bytes(here)) / total}%`);
 }
 function choice(parent, q, cost) {
   const b = document.createElement('button');
@@ -84,7 +91,10 @@ function choice(parent, q, cost) {
   parent.append(b);
   return b;
 }
-const tested = () => questions.filter((q) => !missing(q.stage).length);
+const tested = () => {
+  const next = stages.findIndex((_, i) => missing(i).length);
+  return next < 0 ? questions : questions.filter((q) => q.stage < next);
+};
 const arrivals = (stage) => [...kinds.values()].filter((k) => k.arrives === stage).sort((a, b) => b.all.length - a.all.length);
 // A degree is labelled by the kinds it completes past half: the three with the most questions, by name.
 function label(stage) {
@@ -387,6 +397,20 @@ async function showSurvey(q, tokens, input) {
   show(0);
 }
 
+// A failed installation must not prevent an online run. Wait for activation so the very
+// first model load passes through the offline cache, including this browser’s WASM variant.
+async function enableOffline() {
+  if (!navigator.serviceWorker || navigator.serviceWorker.controller) return;
+  const registration = await navigator.serviceWorker.register('./offline.js');
+  const worker = registration.installing ?? registration.active;
+  if (worker) await new Promise((resolve) => {
+    worker.onstatechange = () => {
+      if (['activated', 'redundant'].includes(worker.state)) resolve();
+    };
+    worker.onstatechange();
+  });
+}
+
 async function run(q) {
   if (busy) return;
   busy = true;
@@ -397,14 +421,21 @@ async function run(q) {
   }
   clearSurvey();
   leaveRoute();
+  $('book-open').hidden = $('routes-open').hidden = true;
+  $('mode').hidden = $('explore').hidden = true;
+  column.scrollTop = scrolls[1].scrollTop = 0;
   if (q.kind) lastKind = q.kind;
   if ($('shelf').open) $('shelf').close();
   $('choices').replaceChildren();
   $('free').hidden = $('shelf-open').hidden = $('route-open').hidden = $('answer').hidden = true;
   $('status').textContent = '';
   $('instruction').textContent = '';
-  const consent = missing(q.stage),
-    cost = bytes(consent);
+  const wanted = new Set(q.route?.packs ?? degrees[q.stage]);
+  if (q.omit) wanted.delete(q.omit);
+  const consent = [...wanted].filter((id) => !saved.has(id)),
+    cost = bytes(consent),
+    mask = q.route ? `${q.route.mask}:${q.omit ?? ''}` : q.stage,
+    heading = q.route ? (q.omit ? `Without ${q.omit}` : '') : `Degree ${stages[q.stage]}`;
   // A question of another kind stands further along the aisle, or back. The quarry walks one length
   // of itself to it and shows on the way one route for that kind, when one was measured.
   const names = [...kinds.keys()],
@@ -413,19 +444,24 @@ async function run(q) {
     walking = turn && scene?.pass(way?.on, turn);
   if (q.kind) {
     asked = q.kind;
-    loadRoutes(); // For the next change of kind. Without them the walk shows no route.
   }
   caption(
-    `Degree ${stages[q.stage]}`,
-    cost ? 'Preparing the download.' : 'Preparing Violetto.',
+    heading,
+    q.route ? q.route.title : cost ? 'Preparing the download.' : 'Preparing Violetto.',
     q.id === 'raise' ? `Bringing degree ${roman[q.stage]} here.` : q.q,
   );
+  if (q.route) {
+    $('progress').hidden = false;
+    $('phase').textContent = 'Preparing';
+    $('amount').textContent = '';
+    $('progress').style.setProperty('--done', '0%');
+  }
   restKey();
   if (cost) key('A stone rises when its pack is checked and saved here.', mapRest);
   else if (walking && way) key(`On the way, heavier edges: one route for ${q.kind}.`, mapRest);
   $('title').focus({ preventScroll: true });
   function phase(label) {
-    step = `Degree ${stages[q.stage].split(' ╱ ')[0]} · ${label}`;
+    step = `${q.route ? 'Exploration' : `Degree ${roman[q.stage]}`} · ${label}`;
     record(`In progress · ${step}`);
     const headlines = {
       'Downloading and unpacking': q.id === 'raise' ? 'Downloading the next degree…' : 'Downloading and unpacking…',
@@ -433,7 +469,11 @@ async function run(q) {
       'Opening the model': 'Opening Violetto on this device…',
       'Generating an answer': 'Violetto is reading.',
     };
-    $('title').textContent = headlines[label] ?? `${label}…`;
+    if (q.route) {
+      $('phase').textContent = label === 'Downloading and unpacking' ? 'Downloading' :
+        label === 'Generating an answer' ? 'Thinking' : 'Preparing';
+      if (label === 'Generating an answer') $('amount').textContent = '';
+    } else $('title').textContent = headlines[label] ?? `${label}…`;
     if (label === 'Opening the model') {
       $('pause').hidden = true;
       controller = null;
@@ -441,43 +481,51 @@ async function run(q) {
   }
   const progress = () => {
     if (cost) {
-      const left = bytes(missing(q.stage));
-      $('status').textContent = `${mb(cost - left)} of ${mb(cost)} saved for this degree.`;
+      const left = bytes(consent.filter((id) => !saved.has(id)));
+      if (q.route) {
+        $('amount').textContent = `${mb(cost - left)} of ${mb(cost)}`;
+        $('progress').style.setProperty('--done', `${100 * (cost - left) / cost}%`);
+      } else $('status').textContent = `${mb(cost - left)} of ${mb(cost)} saved for this degree.`;
       if (!left && q.id !== 'raise') {
-        $('title').textContent = 'Unpacking saved weights…';
+        if (q.route) $('phase').textContent = 'Preparing';
+        else $('title').textContent = 'Unpacking saved weights…';
         $('pause').textContent = 'Cancel';
         restKey();
       }
     }
   };
-  const arrived = (hash) => {
-    if (!saved.has(hash)) {
-      saved.add(hash);
-      ledger();
-      progress();
-    }
+  const arrived = (ids) => {
+    const before = saved.size;
+    for (const id of ids) saved.add(id);
+    if (before === saved.size) return;
+    ledger();
+    progress();
   };
-  const request = (stage) => ({
-    groups: groupsFor(stage),
+  const request = {
+    groups: bank.groups.filter((g) => g.members.some(([id]) => wanted.has(id))),
+    wanted: [...wanted],
     size: bank.size,
     cacheName,
-    consent: consent.map((g) => g.hash),
-  });
+    consent,
+  };
+  let result;
   try {
+    if ((q.omit || q.restore) && cost) throw Error('A pack was evicted. Check the new cost before repeating.');
+    if (q.route) await enableOffline().catch(() => {});
     if (q.id === 'raise') {
       // Bring the next degree's packs here. No model is opened until a question is asked.
       controller = new AbortController();
       $('pause').textContent = 'Pause download';
       $('pause').hidden = false;
       progress();
-      await download(request(q.stage), controller.signal, arrived, phase);
+      await download(request, controller.signal, arrived, phase);
       record(`Completed · ${step}`);
       await refreshSaved();
       resumeCaption();
       $('status').textContent = '';
       return;
     }
-    if (loaded !== q.stage || cost) {
+    if (loaded !== mask || cost) {
       if (slice) {
         const previous = slice;
         slice = null;
@@ -488,9 +536,10 @@ async function run(q) {
       $('pause').textContent = cost ? 'Pause download' : 'Cancel';
       $('pause').hidden = false;
       progress();
-      slice = await openSlice(request(q.stage), controller.signal, arrived, phase);
-      loaded = q.stage;
+      slice = await openSlice(request, controller.signal, arrived, phase);
+      loaded = mask;
     }
+    if (q.route) scene.walk([], -1);
     $('title').setAttribute('aria-busy', 'true'); // Announce the finished answer, not each token.
     $('status').textContent = '';
     key(
@@ -517,15 +566,22 @@ async function run(q) {
     scene?.read([...input, ...c.logprobs.content.map((t) => t.id)], q.stage);
     const stopped = c.finish_reason === 'stop';
     const short = stopped && !q.worked && c.text.match(/^([^}]+)\}\\\)\.?$/)?.[1];
-    const result = stopped && !short && boxed(c.text);
+    const final = stopped && !short && boxed(c.text);
     const fallback = !stopped
       ? 'Partial answer.'
-      : q.id === 'free' ? 'Your answer.' : 'A worked answer.';
+      : q.id === 'free' || q.route ? 'Your answer.' : 'A worked answer.';
     caption(
-      `Degree ${stages[q.stage]}`,
-      short || (result && result.length <= 24 ? result : fallback),
+      heading,
+      short || (final && final.length <= 24 ? final : fallback),
       q.q,
     );
+    if (q.route) result = {
+      text: c.text,
+      tokens: c.logprobs.content.map((t) => t.id),
+      pieces: c.logprobs.content.map((t) => t.token),
+      stop: c.finish_reason,
+      answer: short || readable(c.text),
+    };
     if (!short) {
       answer.textContent = readable(c.text);
       answer.hidden = false;
@@ -547,19 +603,21 @@ async function run(q) {
       record(
         `${controller?.signal.aborted ? 'Stopped by you' : e.name === 'QuotaExceededError' ? 'Storage full' : 'Error'} · ${step}`,
       );
-    resumeCaption();
+    if (guided) resumeCaption();
     $('status').textContent =
       e.name === 'QuotaExceededError'
-        ? 'Not enough site storage. Allow about 670 MB beyond the weights, then choose again. Completed downloads stay saved.'
+        ? 'Not enough site storage. Allow 670 MB beyond the weights and try again. Private window? A regular tab may have more room.'
         : e.message || String(e);
   } finally {
     step = '';
     controller = null;
     $('pause').hidden = true;
-    busy = false;
     await refreshSaved();
     ledger();
-    menu();
+    $('progress').hidden = true;
+    busy = $('mode').hidden = false;
+    if (guided) menu();
+    else lab.finish(q, result);
     scrolls[1].scrollTop = 0;
     fade();
   }
@@ -574,6 +632,10 @@ $('shelf-open').onclick = () => {
   $('shelf').showModal();
   $('saved-choices').querySelector('[open]')?.scrollIntoView({ block: 'nearest' });
 };
+$('menu-open').onclick = () => $('menu').showModal();
+$('menu').addEventListener('click', (e) => {
+  if (e.target.matches('button')) $('menu').close();
+}, true);
 $('notes-open').onclick = () => {
   const previous = readRecord();
   if (previous) $('diagnostic').textContent = previous;
@@ -635,8 +697,8 @@ function sheet({ id, size, group, here, kin, marked, share, rows, page, shelved 
           ['Introduced', `Degree ${stages[group.stage]}`],
           ['Status', here ? 'on this device' : 'not here yet'],
           [
-            here ? 'Arrived' : 'Arrives',
-            `${others ? `with ${others} other${others > 1 ? 's' : ''}` : 'alone'}, ${weigh(group.size)} download`,
+            'Bundle',
+            `${others ? `${others} other pack${others > 1 ? 's' : ''}` : 'alone'}, ${weigh(group.size)} in all`,
           ],
         ]
       : [
@@ -661,19 +723,12 @@ function sheet({ id, size, group, here, kin, marked, share, rows, page, shelved 
       fact.map((text, i) => Object.assign(document.createElement(i ? 'dd' : 'dt'), { textContent: text })),
     ),
   );
+  $('lift').hidden = busy || guided || !lab.canLift(id);
+  $('lift').onclick = () => {
+    choose(-1);
+    lab.select(id);
+  };
 }
-// The routes: research/defrag/routes.py writes them from masks measured on the native bench.
-let loading;
-// Asked for when first needed, not on arrival: a first visit pays for nothing it may not use.
-const loadRoutes = () =>
-  (loading ??= readJSON('./routes.json').then(
-    (list) =>
-      (routes = list.map((r) => {
-        const bits = Uint8Array.from(atob(r.bits), (c) => c.charCodeAt(0));
-        return { ...r, on: Uint8Array.from(bank.order, (_, j) => (bits[j >> 3] >> (j & 7)) & 1) };
-      })),
-    () => (loading = undefined), // Without the network now. Ask again next time.
-  ));
 function leaveRoute() {
   if (routeAt < 0) return false;
   routeAt = -1;
@@ -684,17 +739,12 @@ function leaveRoute() {
   return true;
 }
 // Show route `i`, or none with -1. From one route to another the quarry walks by, forward or back.
-async function showRoute(i, dir = 1) {
+function showRoute(i, dir = 1) {
   if (busy) return;
   if (i < 0) {
     if (leaveRoute()) resumeCaption();
     return;
   }
-  if (!(await loadRoutes())) {
-    $('status').textContent = 'The routes could not be loaded. They need the network once.';
-    return;
-  }
-  if (busy) return; // A question was asked while the routes were on their way.
   if (i === Infinity) i = Math.max(0, routes.findIndex((r) => r.kind === lastKind)); // Begin at the kind last asked.
   if (routeAt < 0) clearSurvey(); // An answer's marks and a route would dim each other's stones.
   routeAt = i;
@@ -763,11 +813,39 @@ async function readJSON(url) {
   if (!r.ok) throw Error(`Could not load ${url} (${r.status}).`);
   return r.json();
 }
+function show() {
+  document.body.classList.toggle('guided', guided);
+  $('mode').hidden = false;
+  $('mode').textContent = guided ? 'Explore' : 'Guided degrees';
+  $('routes-open').hidden = $('book-open').hidden = guided;
+  $('instruction').hidden = $('choices').hidden = !guided;
+  $('explore').hidden = guided;
+  if (guided) {
+    resumeCaption();
+    menu();
+  } else {
+    $('free').hidden = $('shelf-open').hidden = $('route-open').hidden = true;
+    lab.home();
+  }
+  column.scrollTop = scrolls[1].scrollTop = 0;
+  fit();
+}
+$('mode').onclick = () => {
+  clearSurvey();
+  leaveRoute();
+  scene?.walk([], -1);
+  scene?.pin();
+  $('status').textContent = '';
+  answer.hidden = true;
+  guided = !guided;
+  history.replaceState(null, '', guided ? '#degrees' : location.pathname + location.search);
+  show();
+};
 async function initialize() {
   const catalog = $('quarry-catalog');
-  [bank, questions] = catalog
+  [bank, questions, routes] = catalog
     ? JSON.parse(catalog.textContent)
-    : await Promise.all(['./bank/index.json', './questions.json'].map(readJSON));
+    : await Promise.all(['./bank/index.json', './questions.json', './routes.json'].map(readJSON));
   if (!bank.order) throw Error('The weight index is missing its published pack order.');
   kinds = new Map();
   for (const q of questions) {
@@ -778,12 +856,20 @@ async function initialize() {
   for (const k of kinds.values()) k.arrives = k.all[k.all.length >> 1].stage;
   // Along the aisle the kinds stand in the order they arrive, as the routes do.
   kinds = new Map([...kinds].sort(([, a], [, b]) => a.arrives - b.arrives || b.all.length - a.all.length));
-  const degrees = 1 + Math.max(...bank.groups.map((g) => g.stage));
-  stages = Array.from({ length: degrees }, (_, i) => {
+  packs = new Map(bank.groups.flatMap((g) => g.members));
+  degrees = Array.from({ length: 1 + Math.max(...bank.groups.map((g) => g.stage)) }, (_, i) =>
+    bank.groups.filter((g) => g.stage <= i).flatMap((g) => g.members.map(([id]) => id)),
+  );
+  stages = degrees.map((_, i) => {
     const n = questions.filter((q) => q.stage === i).length;
     // The last degree is the whole model: its listed questions are not what it is for.
-    return `${roman[i]} ╱ ${i === degrees - 1 ? 'Open questions' : `${n}${i ? ' new' : ''} question${n === 1 ? '' : 's'}`}`;
+    return `${roman[i]} ╱ ${i === top() ? 'Open questions' : `${n}${i ? ' new' : ''} question${n === 1 ? '' : 's'}`}`;
   });
+  for (const r of routes) {
+    const bits = Uint8Array.from(atob(r.bits), (c) => c.charCodeAt(0));
+    r.on = Uint8Array.from(bank.order, (_, j) => (bits[j >> 3] >> (j & 7)) & 1);
+  }
+  lab = explorer({ bank, routes, top: top(), bytes, saved: () => saved, openScene, caption, key, run });
   if (!globalThis.caches || !globalThis.DecompressionStream)
     throw Error('Use a recent browser on HTTPS with site storage enabled.');
   // Queue cleanup behind any live model in another tab, without delaying the menu.
@@ -796,14 +882,10 @@ async function initialize() {
     if (!busy && last?.startsWith('Interrupted · '))
       $('status').textContent = `${last}. A closed or reloaded tab can leave this mark.`;
   }).catch(() => {}); // If private file storage is unavailable, still show the tutorial.
-  const show = () => {
-    ledger(true);
-    resumeCaption();
-    menu();
-  };
   // Offer an upper bound now. Even an early choice uses the actual inventory below.
-  const firstVisit = readRecord() === null;
-  if (firstVisit) {
+  const earlyMenu = guided && readRecord() === null;
+  if (earlyMenu) {
+    ledger(true);
     show();
     // Starting WebGL can hold the page for a moment. Let the questions paint first.
     await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
@@ -812,8 +894,9 @@ async function initialize() {
   openScene();
   $('inspect').hidden = false;
   const requests = await firstRequests;
-  if (requests.length || !firstVisit) {
-    saved = hashes(requests);
+  if (requests.length || !earlyMenu) {
+    saved = inventory(requests);
+    ledger(true);
     show();
   }
   return true;

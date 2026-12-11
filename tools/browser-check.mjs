@@ -92,7 +92,7 @@ async function visitQuarry(count, complete) {
   const quarry = await context.newPage();
   const before = weights().length;
   try {
-    await quarry.goto(new URL('quarry.html', base).href);
+    await quarry.goto(new URL('quarry.html#degrees', base).href);
     await quarry.getByText(`${count} stones`, { exact: true }).waitFor();
     assert.equal(await quarry.locator('#free').isVisible(), complete);
     assert.equal(weights().length, before, 'Reopening the landscape must not request weights');
@@ -142,7 +142,7 @@ const pickFromList = async (id) => {
 };
 const fromList = (id) => ask(() => pickFromList(id), id);
 try {
-  await page.goto(base.href);
+  await page.goto(new URL('#degrees', base).href);
   await page.locator('#choices button').first().waitFor();
   assert.equal(await page.locator('#choices button').count(), 1);
   rest = await ground();

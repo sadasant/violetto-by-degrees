@@ -14,12 +14,12 @@ from time import perf_counter
 from urllib.parse import urlsplit
 
 SITE = Path(__file__).resolve().parents[1] / 'site'
-CATALOG = ('bank/index.json', 'questions.json')
+CATALOG = ('bank/index.json', 'questions.json', 'routes.json')
 ART = {
     'assets/NothingYouCouldDo.woff2': 'font/woff2',
 }
 FONT_LICENSE = 'assets/OFL-Nothing-You-Could-Do.txt'
-INPUTS = ('index.html', 'quarry.css', 'quarry.js', 'volume.js', 'inference.js',
+INPUTS = ('index.html', 'quarry.css', 'quarry.js', 'volume.js', 'inference.js', 'explore.js',
           FONT_LICENSE, *CATALOG, *ART)
 
 

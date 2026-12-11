@@ -15,8 +15,10 @@ const bundled = mode === 'bundled';
 // drawn as hair fissures: 4.1 KB as text. And for a menu that keeps every way on in view in any window:
 // 1.7 KB as text, 0.3 KB compressed. The short landscape layout, map key and keyboard inspector
 // add another 1.3 KB as text, 0.4 KB compressed.
-const staticBudget = 299_500,
-  bundledBudget = 104_100;
+// Free exploration adds the route catalog, selector, intervention and notebook to the entry.
+// Pack checksums stay out of this budget: only a partial download needs them.
+const staticBudget = 337_000,
+  bundledBudget = 117_000;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
 async function visit(prepare) {
   const context = await browser.newContext();
@@ -28,18 +30,22 @@ async function visit(prepare) {
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
   await prepare?.(context, page);
   await page.goto(url);
-  await page.locator('#choices button').first().waitFor();
+  await page.locator('#question').waitFor();
   await page.waitForLoadState('networkidle');
   assert.deepEqual(problems, []);
   assert(
-    !requests.some((u) => /huggingface\.co|\/(runtime|traces)\/|\.bin$/.test(u)),
+    !requests.some((u) => /huggingface\.co|\/(runtime|traces)\/|\.bin$|pack-hashes/.test(u)),
     'Opening the page must not request weights, the runtime or a recording',
   );
   return { context, page, requests };
 }
+async function guided(page) {
+  await page.click('#menu-open');
+  await page.click('#mode');
+}
 try {
   const { context, page, requests } = await visit();
-  assert.equal(await page.locator('#choices button').count(), 1); // The first degree answers one question.
+  assert.deepEqual(await page.locator('main button:visible').allTextContents(), ['Ask', 'Routes', 'Menu']);
   assert.equal(await page.locator('#count').innerText(), '0 stones');
   const load = await page.evaluate(() => {
     const [document] = performance.getEntriesByType('navigation');
@@ -64,6 +70,23 @@ try {
     assert.deepEqual(load.late, [], 'Preload every module and catalog from index.html');
     assert(load.bytes <= staticBudget, `Static entry requests ${load.bytes} bytes`);
   }
+  const before = requests.length;
+  for (const [question, route, price] of [['13 × 4', 'Multiplication', '283.8'], ['1 + 1', 'Sums', '278.3'], ['Why?', 'Whole model', '581.9']]) {
+    await page.fill('#question', question);
+    if (route !== 'Whole model') assert.equal(await page.innerText('#hint'), `${route} · ${price} MB to download`);
+    await page.press('#question', 'Enter');
+    assert.equal(await page.innerText('#title'), route);
+    assert.equal(await page.innerText('#accept'), `Download ${price} MB & ask`);
+    await page.click('#edit');
+    assert.equal(await page.inputValue('#question'), question);
+  }
+  await page.click('#routes-open');
+  await page.click('#paths [value="MUL2"]');
+  assert.equal(await page.innerText('#title'), 'Multiplication');
+  assert.equal(await page.innerText('#line'), 'Why?');
+  assert.equal(requests.length, before, 'A proposal must not download anything');
+  await guided(page);
+  assert.equal(await page.locator('#choices button').count(), 1);
   await context.close();
 
   // Without WebGL2 the questions and the ledger still arrive. Both entries open the quarry on
@@ -77,7 +100,7 @@ try {
     }),
   );
   await plain.page.locator('#render-note').waitFor({ state: 'visible' });
-  assert.equal(await plain.page.locator('#choices button').count(), 1);
+  assert(await plain.page.isVisible('#question'));
   assert.match(await plain.page.locator('#render-note').innerText(), /map/i);
   assert.equal(await plain.page.locator('#legend').isVisible(), false);
   // Enter the file without a pointer, step to the next pack, and return to the same control.
@@ -110,6 +133,7 @@ try {
       }, record);
     });
     await back.page.getByText('126 stones', { exact: true }).waitFor();
+    await guided(back.page);
     // The first question again, and the way up with what it costs and what it adds.
     assert.equal(await back.page.locator('#choices button').count(), 2);
     assert.equal(await back.page.locator('#instruction').innerText(), 'New at degree I');
@@ -125,6 +149,7 @@ try {
   // to the menu once pushed the others under the fold at 31 of 162 window sizes and degrees.
   if (!bundled) {
     const { context, page } = await visit();
+    await guided(page);
     const windows = [
       [320, 568], [375, 548], [390, 664], [480, 340], [560, 340], [600, 340], [667, 375], [680, 400],
       [768, 1024], [1024, 768], [1280, 720],

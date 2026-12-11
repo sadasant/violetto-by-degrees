@@ -11,6 +11,8 @@ python3 tools/reconstruct.py 8
 # 5be5ccafe0cbf21a0e0b4067d277ea99800c33288b5112718d9a53b99ec4ea64
 ```
 
+To reproduce `site/pack-hashes.json`, run `python3 tools/pack-hashes.py` with the directory of the published `.bin` files. It defaults to `build/bank/` and refuses a rebuild that differs from the published bundle sizes or SHA-256 hashes. Each entry is the digest of one **compressed** member. An exact byte range can then be checked without fetching unselected members of the same bundle.
+
 ## One recording, byte for byte
 
 For a worked trace reproduction on x86-64 Linux, set `SRC` to the unpacked [llama.cpp b11988 source](https://github.com/ggml-org/llama.cpp/tree/b11988) and `LIB` to the absolute directory containing that release’s Ubuntu CPU shared libraries. From the repository root:

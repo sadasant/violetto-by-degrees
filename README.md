@@ -1,20 +1,20 @@
 # Violetto by Degrees
 
-**A language model you download a piece at a time. Each piece answers more questions, in your browser.**
+**Ask a question, see which pieces of a language model it could bring to your browser, then try taking one away.**
 
-[![The quarry at the fifth of eight downloads, 274.5 MB of 581.9. Violetto has written 174 for “Calculate 29 multiplied by 6.” Hairlines on the tallest stones mark the vocabulary rows the answer used, packs not yet downloaded stand in outline, and the menu offers three more kinds of question and the next download](docs/assets/answered.png)](https://sadasant.github.io/violetto-by-degrees/)
+[![The explorer previews 6 × 7. Bright outlines mark the multiplication route. The browser would download 283.8 MB of weights.](docs/assets/explore.png)](https://sadasant.github.io/violetto-by-degrees/)
 
-A language model arrives as one file, and you normally need all of it before it says a word. Here Paradigma’s [Limite-1B-Violetto](https://paradigma.inc/blog/limite-1b-violetto/) is cut into eight nested downloads. The first is 65.8 MB and answers one question: *Add zero to 6. What do you get?* Each further download adds weights and answers more, until the whole model is on your device and you can write a question of your own.
+**[Open the quarry](https://sadasant.github.io/violetto-by-degrees/)** and try `6 × 7`. Your wording suggests one of 17 sets of weights in Paradigma’s [Limite-1B-Violetto](https://paradigma.inc/blog/limite-1b-violetto/). You can change the route, see the exact question and check the cost before you download. Violetto writes the answer on your device. The suggestion uses words and operators, never a computed answer.
 
-Every answer is generated on your device, and every listed answer is checked token for token against a reference. Nothing on a server generates an answer, and nothing downloads until you choose it.
+The multiplication route takes **283.8 MB of weights** from an empty browser. A different first question, *Which value is smaller: 7 or 15?*, takes **272.9 MB**. Download multiplication first and that second route costs just **59.1 MB more**. The browser reuses the overlap and leaves out everything outside the chosen route, even weights you already have. A first run also needs the runtime, room for a 670 MB temporary file and substantial RAM.
 
-The page draws the model file as a quarry. Every pack of weights is a stone whose volume is its bytes. A stone that is not on your device stands in outline, and rises when its download is verified.
+The drawing is a quarry. A stone’s volume measures compressed bytes. It rises when those bytes are verified and saved. After multiplication, choose **Experiment** and ask *What is half the number 26?* on those same stones, offline. Try **Lift & rerun** on `a36`, compare the first changed token, then put it back. Repeat with 12. Open [My notebook](docs/quarry.md) in the menu to keep a counterexample or share one experiment as a file. Your questions stay local, though [download requests can give away a topic](docs/degrees.md).
 
-**[Open the quarry](https://sadasant.github.io/violetto-by-degrees/).** It needs no install or account. The first question costs a 65.8 MB download plus the runtime, and room for one 670 MB temporary file.
+**These are experiments.** A name like “multiplication” describes the questions used to find a route. It does not describe everything those weights do or guarantee a correct answer. See [what happened on new questions](research/fork/README.md). For the original, checked experiment choose **[Guided degrees](https://sadasant.github.io/violetto-by-degrees/#degrees)**. The eight downloads start with 65.8 MB and one question: *Add zero to 6. What do you get?*
 
 <p align="center">
-  <img alt="A first visit on a phone, in real time: the first question is asked, 65.8 MB of stones rise, Violetto writes 6, a second download adds 23 questions, and it answers which prime is even" src="docs/assets/first-question.gif" width="300"><br>
-  <sub>Forty seconds, unedited: real downloads and real inference. Recorded without a GPU, so the motion is coarser than on a phone.</sub>
+  <img alt="Guided degrees on a phone-sized screen: 65.8 MB of stones rise, Violetto writes 6, a second download adds 23 questions, and it answers which prime is even" src="docs/assets/first-question.gif" width="300"><br>
+  <sub>Forty seconds of Guided degrees, unedited: real downloads and real inference. Recorded without a GPU, so the motion is coarser than on a phone.</sub>
 </p>
 
 ## Half a model does not know half of what the model knows
@@ -35,7 +35,7 @@ The page draws the model file as a quarry. Every pack of weights is a stone whos
 - **No part of the file belongs to a kind of question.** For 17 kinds, such as sums, there is a set of packs that answers the kind with the rest of the network absent. The sets overlap everywhere: of the 1,246 packs outside the first degree, 995 are in at least one set and 19 are in all of them. **Walk the routes** on the page shows each set.
 - **An ability rarely brings another.** Weights found for one kind of question answer that kind and little else. Where they do bring another, the larger task brings the smaller: weights for the least of three answer the smaller of two, and not the reverse.
 
-These are measurements on one small model and 533 short questions. [The research records](research/README.md) hold all 21 experiments in order, with the predictions that were wrong, and [`evidence/`](evidence/README.md) says what the questions do not establish.
+These are measurements on one small model and 533 listed questions. [The research records](research/README.md) hold the experiments in order, with the predictions that were wrong, and [`evidence/`](evidence/README.md) says what the questions do not establish.
 
 ## Run it yourself
 
@@ -46,7 +46,7 @@ python3 tools/prepare.py
 python3 -m http.server 8000 --bind 127.0.0.1 --directory site
 ```
 
-Open `http://localhost:8000` and choose a question. The weights come from a [pinned Hugging Face release](https://huggingface.co/sadasat/violetto-by-degrees/tree/ae68fb80ee7349b2f481e6585d2de99f42810f9e) when you ask for them, and each file is checked against its SHA-256 before it is saved. [Run it, and check it](docs/run.md) covers phones, the preview server and the three checks.
+Open `http://localhost:8000` and choose a question. The weights come from a [pinned Hugging Face release](https://huggingface.co/sadasat/violetto-by-degrees/tree/ae68fb80ee7349b2f481e6585d2de99f42810f9e) when you ask for them, and each pack or whole bundle is checked against its SHA-256 before it is saved. [Run it, and check it](docs/run.md) covers phones, the preview server and the checks.
 
 ## Guides
 
@@ -66,12 +66,12 @@ Open `http://localhost:8000` and choose a question. The weights come from a [pin
 | [`recipe/`](recipe/) | How the source model file is cut: the byte ranges of every pack, and the packs each degree adds |
 | [`evidence/`](evidence/) | Questions and answers as measured |
 | [`research/`](research/) | Every experiment, with its scripts and result files |
-| [`tools/`](tools/) | Prepare the runtime, rebuild the bank, and the three checks |
+| [`tools/`](tools/) | Prepare the runtime, rebuild the bank, and check the quarry |
 | [`docs/`](docs/) | The guides above, and the pictures on this page with [the script that takes them](docs/assets/capture.mjs) |
 
 ## Checked
 
-Every pull request runs `tools/data-check.py`, which holds the published index, the recipe, the questions, their recordings and the numbers in the page’s field notes to one another, and `tools/load-check.mjs`, which opens the page as a first-time and a returning visitor and rejects any request for weights, the runtime or a recording, a first load over its byte budget, and a new question, **Continue**, the list or the routes falling under the fold at any of six window sizes on any degree. A change to `site/` also runs `tools/browser-check.mjs`: real inference in Chromium through all eight degrees, from the pinned release. A push to `main` that changes the site publishes it to GitHub Pages.
+Every pull request checks the catalog against the recipe, the questions against their recordings, the first-load budget and the layout. Changes to `site/` also exercise the downloader, two different first visits, offline experiments and the original eight degrees with real weights in Chromium. A push to `main` that changes the site publishes it to GitHub Pages.
 
 ## License and credits
 

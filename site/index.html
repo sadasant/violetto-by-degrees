@@ -11,8 +11,10 @@
     <link rel="modulepreload" href="./quarry.js" />
     <link rel="modulepreload" href="./volume.js" />
     <link rel="modulepreload" href="./inference.js" />
+    <link rel="modulepreload" href="./explore.js" />
     <link rel="preload" href="./bank/index.json" as="fetch" crossorigin />
     <link rel="preload" href="./questions.json" as="fetch" crossorigin />
+    <link rel="preload" href="./routes.json" as="fetch" crossorigin />
     <link rel="stylesheet" href="./quarry.css" />
   </head>
   <body>
@@ -24,16 +26,16 @@
         <canvas id="map" aria-hidden="true"></canvas>
         <figcaption>
           <span id="count">0 stones</span>
-          <button id="inspect" aria-controls="stone" hidden>Inspect a stone</button>
+          <button id="inspect" aria-label="Inspect a stone" aria-controls="stone" hidden><span>Inspect a stone</span></button>
         </figcaption>
       </figure>
     </header>
     <main>
-      <section class="leaf" aria-label="Question tutorial">
+      <section class="leaf" aria-label="Ask Violetto">
         <div class="entry">
-          <p class="folio" id="folio">The byte quarry</p>
+          <p class="folio" id="folio"></p>
           <h1 id="title" tabindex="-1" aria-live="polite">Ask into the dark.</h1>
-          <p id="line">A math question brings the first stones to the surface.</p>
+          <p id="line"></p>
           <p id="status" class="label" role="status"></p>
           <p class="label key">
             <span id="legend"></span>
@@ -45,6 +47,43 @@
         </div>
         <div class="action">
           <div id="answer" aria-live="polite" hidden></div>
+          <div id="explore" hidden>
+            <div id="origin">
+              <form id="search">
+                <input type="text" id="question" aria-label="Your math question" placeholder="Write a math question…" maxlength="500" enterkeyhint="go" autocomplete="off" />
+                <button class="accent">Ask</button>
+              </form>
+              <div class="under">
+                <span id="hint" class="label" role="status"></span>
+                <button id="retry" hidden></button>
+                <button id="test" hidden>Experiment</button>
+              </div>
+            </div>
+            <div id="proposal" hidden>
+              <div class="rail">
+                <button id="edit" class="minor">Edit</button>
+                <button id="accept" class="accent"></button>
+              </div>
+              <div class="under">
+                <span id="quote" class="label"></span>
+                <button id="near" hidden>Try without downloading</button>
+              </div>
+              <p class="label" id="storage"></p>
+            </div>
+            <div id="experiment" hidden>
+              <div class="rail">
+                <select id="pack" aria-label="Choose a stone to remove"></select>
+                <button id="remove" class="accent">Lift &amp; rerun</button>
+                <button id="restore" class="accent" hidden>Restore &amp; rerun</button>
+              </div>
+              <p class="label" id="contrast"></p>
+              <button id="cross" hidden></button>
+            </div>
+          </div>
+          <div id="progress" hidden>
+            <span id="phase" role="status"></span>
+            <span id="amount" class="label"></span>
+          </div>
           <p class="label" id="instruction"></p>
           <div id="choices"></div>
           <form id="free" hidden>
@@ -60,7 +99,7 @@
           </form>
           <div class="ways">
             <button id="shelf-open" class="minor action-link" hidden>Ask from the saved questions</button>
-            <button id="route-open" class="minor action-link" hidden>Walk the routes</button>
+            <button id="route-open" class="minor action-link" hidden><span>Walk the </span>routes</button>
           </div>
           <nav id="route" hidden>
             <button class="action-link" data-walk="-1">‹ Previous route</button>
@@ -72,7 +111,9 @@
       </section>
       <footer>
         <span id="held">0 MB here</span>
-        <button id="notes-open">Field notes</button>
+        <button id="routes-open" hidden>Routes</button>
+        <button id="again">Back to questions</button>
+        <button id="menu-open">Menu</button>
       </footer>
       <section id="stone" aria-label="The chosen stone" hidden>
         <div>
@@ -84,11 +125,45 @@
         <nav>
           <button class="action-link" data-step="-1">‹ Previous in the file</button>
           <button class="action-link" data-step="1">Next ›</button>
+          <button class="accent" id="lift" hidden>Test this stone</button>
           <button class="minor" data-step="0">Back to the question</button>
         </nav>
       </section>
       <noscript>Turn on JavaScript to download weights and run Violetto here.</noscript>
     </main>
+    <dialog id="menu" aria-label="Menu">
+      <form method="dialog"><button class="close" aria-label="Close menu">×</button></form>
+      <h2>Violetto</h2>
+      <button id="book-open" hidden>My notebook</button>
+      <button id="mode" hidden>Guided degrees</button>
+      <button id="notes-open">Field notes</button>
+    </dialog>
+    <dialog id="routes" aria-labelledby="routes-title">
+      <form method="dialog"><button class="close" aria-label="Close routes">×</button></form>
+      <h2 id="routes-title">Routes</h2>
+      <p id="route-key" class="label"></p>
+      <div id="paths"></div>
+    </dialog>
+    <dialog id="book" aria-labelledby="book-title">
+      <form method="dialog"><button class="close" aria-label="Close notebook">×</button></form>
+      <p class="folio">On this device ╱ this tab only</p>
+      <h2 id="book-title">My notebook</h2>
+      <p class="label">Choose a run to revisit the question, route and stone. Nothing runs until you approve.</p>
+      <div id="runs"></div>
+      <div id="page" hidden>
+        <p id="observation"></p>
+        <label for="thought" class="folio">What did you notice?</label>
+        <textarea id="thought" maxlength="4000" rows="3" placeholder="An idea, a counterexample, a mystery…"></textarea>
+        <div class="ways">
+          <button id="revisit" class="accent">Review &amp; repeat</button>
+          <button id="write-note" class="minor">Export this note</button>
+        </div>
+        <p class="label">The file includes this question, the outputs and your note. Share it only if you choose.</p>
+      </div>
+      <button id="read-note" class="action-link">Open a note from a file</button>
+      <input id="note-file" type="file" accept=".json,application/json" hidden />
+      <p id="note-message" class="label" role="status"></p>
+    </dialog>
     <dialog id="notes" aria-labelledby="notes-title">
       <form method="dialog"><button class="close" aria-label="Close notes">×</button></form>
       <p class="folio">Field notes ╱ the byte quarry</p>
@@ -113,9 +188,9 @@
         Walk the routes gives a heavier edge to one set of the network’s packs that answered a kind of
         question with every other pack of the network absent. It is a route that works, not the
         only one: a second search for the same kind agrees on about half of the megabytes. It is
-        not what runs when you ask. A question is answered with its degree’s weights, and most
-        of a route arrives over several degrees. The vocabulary and the value-embedding pages were
-        all present when a route was measured, so they keep their ordinary ink. While a route
+        a working hypothesis. Explore freely runs the selected route, including the core and all
+        vocabulary and value pages. These shared packs keep their ordinary ink. In Guided degrees,
+        questions use their original degree instead. While a route
         shows, the quarry repeats down the aisle: the same stones again, each time with the next
         route. Next and previous walk one length of it, to where you stood. Asking a question of
         another kind walks one length too: forward to a kind that arrives later, back to an earlier
@@ -129,11 +204,11 @@
         word it writes from them. Hairlines mark the rows this answer has used. A brighter one, with another just above and below it,
         and the dotted leader from the writing, mark the token just written. On menu questions
         each token read also opens one small stone, its page of 256 value-embedding rows. These
-        are addresses, not influence on the answer. A free answer marks only your question’s
-        rows. Stones without a mark dim while an answer’s marks show. They still take part in it.
+        are addresses, not influence on the answer. A worked free answer marks only your question’s
+        rows. Stones without a mark dim while an answer’s marks show.
       </p>
       <p>
-        Tap a stone or choose Inspect a stone to read what it holds. Its family stays lit while the rest stand back: one
+        Tap a stone or the map to see what a stone holds. Its family stays lit while the rest stand back: one
         layer’s feed-forward packs, every attention pack, the vocabulary slabs or the
         value-embedding pages. The map marks the same family and rings the stone. Previous and
         next follow the model file’s order, not the ground.
@@ -169,8 +244,19 @@
         in one tab. You can pause; completed downloads normally survive a reload.
       </p>
       <p>
-        Only the degree, last step and outcome are recorded here. This diagnostic stays on this device. An interruption
-        tells you where a run stopped, not why.
+        Words and operators suggest a route. Routes shows what’s ready and the extra download for each
+        topic. Ready means the weights are saved, not that an answer will be right. In Experiment,
+        the first score counts questions used to find the route. The second counts new examples
+        in two wordings each. Both came from native runs outside the browser.
+      </p>
+      <p>
+        Lift a network stone to run the same prompt with its weights zeroed. Restore it to test
+        the original route again. An unchanged answer doesn’t prove the stone is unnecessary elsewhere.
+      </p>
+      <p>
+        Your notebook disappears on reload unless you export a note. The last step and outcome stay on this device.
+        Downloads can reveal a topic to the weight host. The site can identify guided questions from their recording
+        requests. Free exploration sends neither questions nor answers and requests no recordings.
       </p>
       <p class="credits">
         <a href="https://sadas.at/writing/violetto-runs-on-core-ml/">Daniel’s notebook</a> ╱

@@ -4,7 +4,7 @@ Every experiment behind the site, in the order it was run. Each record says what
 before the run where a prediction was made, what came out, and what it does not show. Scripts and result files
 sit beside the record that uses them, and each record ends with the commands that repeat it.
 
-Written by Amp, the coding agent that ran these with Daniel, between 4 and 6 December 2026.
+Written by Amp, the coding agent that ran these with Daniel, in December 2026.
 
 | | Record | What it asks | What came out |
 |---|---|---|---|
@@ -18,6 +18,7 @@ Written by Amp, the coding agent that ran these with Daniel, between 4 and 6 Dec
 | 19, continued | [`defrag/wide.md`](defrag/wide.md) | The same on twelve wordings and 32 masks | Still none. A mask brings the other wording of its idea in one direction only |
 | 20 | [`transfer/rungs.md`](transfer/rungs.md) | The Qwen test between a ladder degree and the whole Violetto | A small download reads the question as the whole model does and concludes nothing like it |
 | 21 | [`defrag/map.md`](defrag/map.md) | Which kind of question brings which other, over the whole pool? | Arrows are rare and one-way: three wordings of twenty bring another. Three wordings got no working mask |
+| 22 | [`fork/README.md`](fork/README.md) | Do those routes work off the menu? | The assigned routes answered 79 of 92 fresh prompts exactly. The whole model answered 84. Eight were exact only on their route |
 
 The numbering follows the working notebook, which has fifteen entries for the ladder where `ladder/README.md` has
 thirteen numbered sections.
@@ -26,7 +27,7 @@ thirteen numbered sections.
 
 - **The eight degrees** and their 533 listed questions come from `ladder/` (`ladder.py`, `export.py`).
 - **The kind of each question**, 28 names, is assigned in `ladder/export.py`.
-- **The 17 routes** of "Walk the routes" are written by `defrag/routes.py` from the masks of experiments 19 and 21.
+- **The 17 routes** run in Explore and appear in “Walk the routes.” `defrag/routes.py` writes the masks of experiments 19 and 21 and the paired-question scores from experiment 22.
 
 ## Words that recur
 

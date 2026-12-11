@@ -152,8 +152,8 @@ export async function generate(model, q, signal, onStep) {
           onStep?.(c.text, input, c.logprobs.content.map((t) => t.id));
         if (part.finish_reason) c.finish_reason = part.finish_reason;
       },
-      // Free text may split a UTF-8 character, which this runtime cannot report with logprobs.
-      ...(q.digest && { n_probs: 1, logprobs: 1 }),
+      // Compare actual generated IDs, never a retokenization of the displayed answer.
+      ...((q.digest || q.route) && { n_probs: 1, logprobs: 1 }),
       cache_prompt: false,
       abortSignal: signal,
     });

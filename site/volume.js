@@ -122,7 +122,7 @@ function pencilPlate() {
       phase = rand() * 6,
       tilt = rand() * 2;
     for (let r = rad * 0.34; r < rad; r += 3 + rand() * 1.5) {
-      c.strokeStyle = `rgba(217,218,211,${0.26 + rand() * 0.25})`;
+      c.strokeStyle = `rgba(217,217,217,${0.26 + rand() * 0.25})`;
       c.lineWidth = 0.8;
       c.beginPath();
       for (let a = 0.3; a < 5.9; a += 0.14) {
@@ -210,14 +210,15 @@ void main(){
   float lip=1.-smoothstep(.08*nib,nib,min(edge.x,edge.y));
   if(role.x>8.){
     // Not on this device yet: construction lines, and a little dark over what stands behind.
-    float e=.5*lip*(.4+.6*grain)*distanceInk*distanceInk;
+    float e=.73*lip*(.36+.82*grain)*distanceInk*distanceInk;
     e=role.z>1.?1.6-1.6*smoothstep(.3*nib,2.4*nib,min(edge.x,edge.y)):role.z>0.?lip*.7:e*(1.-.6*picking);
     // A route is shown: its stones that are not here keep a firmer line, the rest a fainter one.
     bool on=routing>0.&&picking==0.&&routed>0.;
     if(routing>0.&&picking==0.&&routed>=0.)e=mix(e,on?max(e,(1.-smoothstep(.3*nib,1.9*nib,min(edge.x,edge.y)))*.95*distanceInk):e*.3,routing);
     e*=haze*mix(1.,smoothstep(ground.x-6.*nib,ground.x+40.*nib,gl_FragCoord.y),ground.y);
     float a=clamp(e,.2,1.);
-    color=vec4(vec3(.6,.598,.58)*e/a,a*smoothstep(0.,.3,haze));return;
+    vec3 chalk=vec3(on?1.:.71);
+    color=vec4(chalk*e/a,a*smoothstep(0.,.3,haze));return;
   }
   float cut=max(0.,grain-.41);
   float s=tone*(.50+1.22*grain)*(.76+.38*pigment)+cut*.70;
@@ -274,7 +275,7 @@ void main(){
     s=mix(s,on?max(s*1.25+.035*distanceInk,(1.-smoothstep(.3*nib,2.2*nib,min(edge.x,edge.y)))*(.62+.33*distanceInk)):s*.2,routing);
   // On a walk the stones pass closer than they ever stand: they give way where the writing begins.
   s*=haze*mix(1.,smoothstep(ground.x-6.*nib,ground.x+40.*nib,gl_FragCoord.y),ground.y);
-  color=vec4(s,s*.996,s*.965,1.);
+  color=vec4(vec3(role.z==3.?max(.25,s+lip):s),1.);
 }`;
 
 // Rows in token_embd and in value_embd. tools/data-check.py holds the published ranges to it.
@@ -428,7 +429,7 @@ function renderer(canvas, packs, touch, bank) {
       instances[offset + 9] = levels[measured ? ink.after[p.cell] : 0];
       instances[offset + 10] = p.stage;
       instances[offset + 11] = p.slab ? 1 : pages?.has(p.i) ? 2 + pages.get(p.i) : 0;
-      instances[offset + 12] = kin?.[p.i] ?? 0;
+      instances[offset + 12] = kin?.[p.i] ?? (p.pinned ? 3 : 0);
       instances[offset + 13] = ways?.[p.i] ?? 0;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, to.buffer);
@@ -583,6 +584,7 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
     // Or the eye walks one length past, with or without a route ahead: { route, dir, to, t0 }.
     tour = null,
     chosen = -1,
+    pinned = -1,
     live = quiet,
     top = 0,
     seen = 0,
@@ -642,11 +644,11 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
       for (const i of byTop)
         if (Number.isFinite(births[i]) === here) {
           const v = (here ? 70 + (150 * crest(i)) / tall : 42) * (kin || route ? 0.5 : 1);
-          mark(i, `rgb(${v} ${v} ${v * 0.96})`);
+          mark(i, `rgb(${v} ${v} ${v})`);
         }
-    if (route && !kin) route.forEach((on, i) => on && mark(i, Number.isFinite(births[i]) ? '#fff' : '#8d8c83'));
+    if (route && !kin) route.forEach((on, i) => on && mark(i, Number.isFinite(births[i]) ? '#fff' : '#999'));
     else if (kin) {
-      kin.forEach((lit, i) => lit && mark(i, lit > 1 ? '#fff' : '#b7b6ac'));
+      kin.forEach((lit, i) => lit && mark(i, lit > 1 ? '#fff' : '#bbb'));
       const { pos, dim } = packs[chosen];
       c.strokeStyle = '#fff';
       c.lineWidth = w / map.clientWidth;
@@ -657,10 +659,19 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
       if (live.rows.length) packs.forEach((p, i) => /^e\d+$/.test(p.id) && Number.isFinite(births[i]) && mark(i, '#fff'));
       for (const i of live.pages?.keys() ?? []) mark(i, '#fff');
     }
+    // The experiment's stone may be occluded in the aisle. Always locate it on the plan.
+    if (pinned >= 0 && !kin) {
+      const { pos, dim } = packs[pinned];
+      c.strokeStyle = '#fff';
+      c.lineWidth = 1.5 * w / map.clientWidth;
+      c.beginPath();
+      c.arc((pos[2] + dim[2] / 2 - near) * s, (pos[0] + dim[0] / 2 - west) * s, 4 * c.lineWidth, 0, 7);
+      c.stroke();
+    }
     const x = (-8.4 - near) * s,
       y = (-0.45 - west) * s,
       reach = map.height; // Far enough to leave the plan on both sides.
-    c.strokeStyle = c.fillStyle = '#d8d6cc';
+    c.strokeStyle = c.fillStyle = '#ddd';
     c.lineWidth = Math.max(1, s / 2);
     c.beginPath();
     c.arc(x, y, Math.max(1.5, s), 0, 7);
@@ -844,7 +855,7 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
           .filter((k) => shifted(k) < 2 * lap && shifted(k) + last > -8.4)
           .map((k) =>
             tour.list
-              ? { k, veil: arrived, routing: 1 }
+              ? { k, veil: arrived, routing: arrived }
               : {
                   k,
                   veil: k === tour.dir ? coming : k ? coming * going : going,
@@ -868,15 +879,13 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
   for (const block of text) moved.observe(block);
   if (map) new ResizeObserver(chart).observe(map);
   // The pages of vocabulary rows, where the bank ships them apart from the slabs.
-  const leaves = bank.groups.flatMap((g) =>
-    g.members.flatMap(([id]) => (/^t\d+$/.test(id) ? [[+id.slice(1), g.hash]] : [])),
-  );
+  const leaves = bank.groups.flatMap((g) => g.members.map(([id]) => id).filter((id) => /^t\d+$/.test(id)));
   let shelved = leaves.length ? 0 : 593;
   function reveal(saved, instant = false) {
     const now = performance.now() / 1000;
     if (leaves.length) {
       const pages = new Uint8Array(593);
-      for (const [page, hash] of leaves) if (saved.has(hash)) pages[page] = 255;
+      for (const id of leaves) if (saved.has(id)) pages[+id.slice(1)] = 255;
       const count = pages.reduce((n, v) => n + (v > 0), 0);
       if (count !== shelved) {
         shelved = count;
@@ -885,7 +894,7 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
       }
     }
     packs.forEach((p, i) => {
-      if (p.bundle < 0 ? shelved > 0 : saved.has(bank.groups[p.bundle].hash)) {
+      if (p.bundle < 0 ? shelved > 0 : saved.has(p.id)) {
         if (births[i] === Infinity) {
           births[i] = instant ? -2 : now + noise(i) * 0.32;
           until = Math.max(until, births[i] + 1.02);
@@ -1008,6 +1017,13 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
     request();
     tell();
   }
+  function pin(id) {
+    if (pinned >= 0) packs[pinned].pinned = false;
+    pinned = bank.order.indexOf(id);
+    if (pinned >= 0) packs[pinned].pinned = true;
+    dirty = true;
+    request();
+  }
   // Which route each copy of the quarry shows. At rest the copies ahead show the kinds that follow.
   // On a walk, the copy the eye is heading for shows where it will stop, and those past it what follows that.
   function paint() {
@@ -1022,8 +1038,10 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
   // eye walks one length of the quarry, forward or back by `dir`, and stands where it stood.
   // Returns the route's stones that are weights of the network, their bytes, and how many are here.
   function walk(list, i, dir = 1) {
+    // An unfinished question can change its suggested route on each keystroke. Keep the eye still.
+    if (!dir && i === (tour?.to ?? tour?.at ?? -1)) return;
     if (i < 0) tour = null;
-    else if (!tour || tour.list !== list) tour = { list, at: i };
+    else if (!dir || !tour || tour.list !== list) tour = { list, at: i };
     else if (i !== (tour.to ?? tour.at)) {
       if (tour.to !== undefined) tour.at = tour.to; // Asked again in mid-stride: set off from where it was heading.
       if (!gpu) Object.assign(tour, { at: i, to: undefined, t0: undefined });
@@ -1053,5 +1071,5 @@ export function quarry(canvas, bank, text = [], leader = null, over = null, map 
     request();
     return true;
   }
-  return { reveal, contour, read, pick, select, walk, pass };
+  return { reveal, contour, read, pick, select, pin, walk, pass };
 }

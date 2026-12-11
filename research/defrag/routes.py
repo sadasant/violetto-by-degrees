@@ -4,6 +4,7 @@ From packs.json, wide.json and map.json (whatever is there; run again when map.p
       kind    the page's name for the kind (site/questions.json)
       bits    base64 of one bit per stone in the published order (site/bank/index.json): on the route or not
       own     [answered, asked] of the kind's own questions on the 4-bit file with only these weights
+      fresh   [answered, asked] of the later paired questions, never used to choose the mask
       also    other kinds the same weights answer, well past what any route answers of them: [kind, answered, asked]
 A route is degree I plus what one search added for the kind. Where a wording has several masks, the one that answers
 the most of its own questions is taken, the smaller on a tie; `mask` names it. Only the network's packs are marked
@@ -51,5 +52,10 @@ for k, (_, name, answered) in sorted(best.items(), key=lambda x: (arrives[x[0]],
     routes.append(dict(kind=k, mask=name, bits=base64.b64encode(bits).decode(), own=[answered[k], asked[k]], also=also))
     print('%-32s %-8s %4d stones  own %2d of %2d  also %s' % (k, name, sum(on), answered[k], asked[k], ', '.join('%s %d/%d' % tuple(a) for a in also)))
 print('answered by the middle route, in percent:', {o: round(v) for o, v in level.items() if v >= 25})
+cases = [json.loads(line) for line in (HERE.parent/'fork/results.jsonl').read_text().splitlines()]
+for route in routes:
+    name = route['mask']
+    fresh = [p['runs'][name]['exact'] for p in cases if p['route'] == name]
+    route['fresh'] = [sum(fresh), len(fresh)]
 (ROOT/'site/routes.json').write_text('[\n' + ',\n'.join(json.dumps(r, separators=(',', ':'), ensure_ascii=False) for r in routes) + '\n]\n')
 print(len(routes), 'routes,', (ROOT/'site/routes.json').stat().st_size, 'bytes')
