@@ -1,67 +1,65 @@
-# Read the quarry
+# Field guide to the quarry
 
-The page is one drawing of one model file. This is what each mark on it means, and what it does not.
+[Enter the quarry](https://sadasant.github.io/violetto-by-degrees/) or [watch the walk](https://sadasant.github.io/violetto-by-degrees/walkthrough.html). You can explore without downloading any weights. The title at the upper left opens the guide and reset controls.
 
-The site root and `quarry.html` open the same explorer. Try `1 + 1`. As you type, the stones on the sums route brighten and the line below your question shows what it would cost. **Ask** shows the wording Violetto will read and asks permission before downloading any new weights. If the suggested route is already here, **Ask** runs it immediately.
+## Can the pieces you have answer a new question?
 
-Now type `6 × 7`. The multiplication route can reuse 232.0 MB from sums and needs 51.7 MB more. **Try without downloading** asks the question on a saved route instead. Choose **Try Multiplication** under that answer to see the cost again and ask the same question with different weights.
+Choose **Try 1 + 1**. Read the sentence above **Sums**. That is what Violetto will see inside its short-answer prompt. Words and operators suggest one of 17 sets of weights. The [signposts](../site/signs.js) expand simple expressions without calculating them. If they miss, **Questions** lets you choose another set for the same prompt. With no draft, it offers examples.
 
-Open **Routes** to see what’s ready and what each other route would add. With an empty question, choosing a route brings up an example. With a question, it keeps your wording.
+1. Confirm **Download 278.3 MB & ask**. In our browser run, Sums used 415 stones across 47 layers and wrote `2`.
+2. Choose **Try 6 × 7**, then **Try with Sums**. We got `49`. That wrong answer costs no new weights.
+3. Choose **Add Multiplication**. The browser reuses 232.0 MB and requests 51.7 MB more. This time we got `42`. You have 330.0 MB saved, but this run reads only the 283.8 MB in Multiplication. The rest of the file is zeroed.
+4. Try *What is 24 times 3?* in your own words. Change one word at a time. Did the suggested set change? Did the answer change when you held the set fixed?
 
-## Conduct an experiment
+These are observations, not a promise of accuracy. No calculator corrects the answers. Leave room for the runtime and a 670 MB working file. The browser keeps your text local, but [downloads can reveal the topic](degrees.md).
 
-1. **Ask a question.** Words and operators suggest a set of weights. If nothing matches, the page offers a route already here or the whole model. The model gets a short-answer prefix and up to 16 tokens. There is no calculator, reference answer or fallback to a larger model. A partial or nonsensical answer stays visible.
-2. **Choose Experiment** under the answer. The scores describe the route on its own topic in the original search and in [a later test on pairs of new questions](../research/fork/README.md).
-3. **Lift a stone.** Choose a network pack from the list. You can also tap a participating stone and choose **Test this stone**. The white ring on the map locates it even behind other stones. **Lift & rerun** zeroes just that pack in a fresh model image. The page compares the actual generated token IDs. **Restore & rerun** repeats the original control. A difference tells you about this question on this route, with this intervention. A match does not mean the pack does nothing.
-4. **Cross over.** Some routes offer a question of another kind on the same weights. Try half of 26 on the multiplication route, then half of 12. Lift `a36` and restore it on each. Does it help both questions? **Change route** keeps the question fixed instead.
-5. **Open Menu, then My notebook.** The notebook lives in this tab until reload. Choose a run, write what you noticed and export it to keep or share it. The JSON includes that question, the route, the outputs and token IDs, any intervention and restoration, and your words. Importing a file runs nothing. **Review & repeat** proposes the same route and question. You must generate your own control before lifting the recorded stone. File observations never supply an answer.
+## What did the pulse tell you?
 
-**Menu → Guided degrees** (or `#degrees`) opens the original tutorial pictured below. The menu offers new questions and **Continue**, with what the next degree costs and how many questions it adds. Continue only downloads. A saved question costs no new weights. Degree VIII adds long-form input. You can switch back to exploration without losing downloaded packs.
+Tap **Replay**, then open the map at the upper right and choose **Replay on the map**. Both views use readings from the same generation on your device. Each visible step shows activity **before** the next token appeared. The browser slows those observations down for display. Replaying makes no new prediction.
 
-![Guided degree V: Violetto answers 29 multiplied by 6 with 174. Hairlines on the tallest stones mark vocabulary rows the answer used.](assets/answered.png)
+| What you see | What it means |
+| --- | --- |
+| Broken outline, solid wall, bright edge | A missing pack, a saved pack, a pack selected for the question. Selection and storage are independent. |
+| `a36` | The attention pack at layer 36. The reading measures the size of its projected output (RMS). Pulse strength compares it with the strongest attention output for that token. |
+| `f36-0` through `f36-25` | Groups of 128 feed-forward channels. A reading is the group’s share of the squared activity in its layer. A large share can occur in a quiet layer. |
+| `d36` | The shared output that combines those groups. It has no separate pulse reading. |
+| A thread reaching the answer | One active face the camera can see. The thread, the exact lines on a wall and their speed are artistic choices. They do not measure confidence or prove that a stone caused an answer. |
 
-## A stone is a pack of weights
+Tap a stone or its name for its size, membership and any readings. **Save just this stone** lowers the future cost of every set that needs it. It cannot run alone. The network has 48 × 28 = 1,344 stones. All sets also use the same 108.9 MB of core, vocabulary and value pages, which count toward storage but have no landing. For byte-scaled geometry and token IDs, see [Classic](classic.md).
 
-The geometry measures **compressed weight bytes, not activations**. Packs in first source-offset order are split near half the cumulative byte size. The top divisions form two banks along an aisle; each bank is recursively cut on its longest axis. Every cuboid has a permanent position and a volume of one scene unit³ per 50,000 bytes. Only placement and pencil marks are illustrative. Stones rise as new packs are verified and saved after you choose a download. Reloading restores saved stones in place without replaying the rise. Without WebGL2 the tutorial, the map and the numeric ledger still work.
+## Try to disprove your first explanation
 
-**The dark is the rest of the model.** A stone that is not on this device yet stands in faint outline at its permanent position, so a first visit shows all 1,943 and each degree fills more of them in. A stone rises into its outline. Nothing is drawn beyond the model: there is no scenery, and past the last pack is black, except while a route shows or the quarry walks by. The ledger’s silver rule and the text under it both count saved bytes.
+After a multiplication answer, choose **Walk to a36**. Keep the Multiplication set even though the next questions ask for halves. Run the control, lift the stone and run again, then restore it. Lifting omits that pack from the working model. It stays on disk.
 
-![A first visit: no weights are here, and every one of the 1,943 packs stands in outline](assets/first-visit.png)
+| Question | With `a36` | Lifted | Restored |
+| --- | ---: | ---: | ---: |
+| What is half the number 26? | 13 | 10 | 13 |
+| What is half the number 12? | 12 | 6 | 12 |
 
-## The page around the stones
+One removal broke an answer and fixed another. Calling `a36` the “halving stone” would hide the most interesting observation. Try a third number, or open another selected stone and choose **Lift … and ask again**. An unchanged answer leaves open whether another stone could compensate. See [how the meter works](runtime.md) and [how the sets fared on fresh questions](../research/fork/README.md).
 
-**Words stand on open ground, and the ground holds still.** The camera uses a shifted lens, so every stone stays upright while the nearest stones meet the floor just above the text. In Explore the same thin line under the question tracks download progress. Long questions and experiments scroll beneath the stones.
+## Where do the stairs lead?
 
-**In Guided degrees**, the legend names the marks on screen at that moment: outlines before a download, rising stones during it, the prompt’s rows while Violetto reads, the bright row while it writes, and the recorded bands during a replay. Only listed questions have a reference or recording. The page names a difference from the reference or a token limit.
+Choose **Walk**. Tap a stair label, drag sideways to look, or turn around. Left and right arrow keys take a stair; down turns you around. The initial right stair goes from 35 to 36, and the next to 37. The other stair cuts across the map. The map wraps: there are exactly 48 layers, numbered 0 to 47. The stairs are walking directions, never connections inside the network. **Ask here** works anywhere.
 
-**The map** in the corner is the same layout from straight above, with the far end to the right. Packs that are not here are dim; stones are lighter the higher their top face stands; the vocabulary slabs and pages this answer has read are white. The dot is the camera and its two lines are the edges of the large view. It is drawn on a 2D canvas, so it still follows every saved pack without WebGL2.
+The corner map follows you on foot and widens to the network for a question. Open it and tap a number or use the slider to inspect a layer without traveling. The arrow marks you. Choose **Walk to layer** to follow a short path. **Reset progress** returns to 35, erases the trail and removes the weights shared with Classic and the guided degrees after confirmation.
 
-## Ask a stone what it holds
+## Why does this place look like this?
 
-**Any stone can be asked what it holds.** Tap a stone in the 3D view, or tap the map in Explore to start at the first pack. The sheet gives its kind, its place among the 1,943, one sentence on what it holds, its size, the degree that introduces it, whether it is on this device and what it downloads with. While the sheet is open the quarry keeps that stone and its family lit and the rest stand back; the map marks the same family and rings the stone. A family is one layer’s 26 feed-forward channel groups with the part they share, all 48 attention packs, the five vocabulary slabs or the 593 value-embedding pages. While an answer’s marks show, the sheet adds that stone’s own: its share of its layer’s recorded activation in the frame on screen, its marked rows, or that its page was read. Previous and Next follow source-file order, even without WebGL2. Escape or Back returns focus to **Inspect a stone**.
+Choose **Why Strata?** at layer 37. The two banks show how similarly products and sums reacted when we took out all 28 packs here. The map comes from a [separate survey](../research/survey/README.md) of the **full** model. It stays fixed while you experiment with subsets. We scored the expected digits and a closing delimiter on 24 questions, four per group. A shift counts how far the score moved, in either direction. Expand any group to see the individual rises and falls. The pencil stroke marks the group's mean shift on a 0 to 100 point scale.
 
-![A feed-forward stone chosen: its sheet lies over the text, its family stays lit and the rest stand back](assets/stone.png)
+The [terrain rules](../site/geology.js) use the first matching row. These are choices about how to draw a small sample, not discovered categories of intelligence.
 
-## Kinds of question, and routes
+| Place | Survey result |
+| --- | --- |
+| Ridge with a drop | The mean shift across all questions reaches 50 points. Look down at layers 0 and 46. |
+| Strata | The second group’s shift is at least 80% of the first’s. The two shifts set the bank heights. |
+| Ridge | The largest group shift reaches 40 points. |
+| Cleft | The leader reaches 10 points and exceeds four times the runner-up. |
+| Low water | The mean is below 4 points and sequences lead or the largest shift is below 7.5 points. |
+| Vault | Sequences lead among the remaining cases. The repeating arches mark this pattern. |
+| Lode | A seam marks the leading group in the remaining cases. |
 
-**Questions come by kind.** Each listed question has one of 28 kinds, such as sums or least or greatest of three (`research/ladder/export.py` names them). The menu offers up to three questions of different kinds, the caption says which kinds are mostly here at this degree, and the full list is folded by kind.
+Map contours blend the 24 shifts around each landing. Attention height draws on the separate attention-only cut. Channel pillars grow with the number of sets that share them, scaled by terrain. Water falls as the saved fraction of the bank grows. Mist makes the drop to the water and the depth of an arch easier to see. Neither mist nor stairs represent extra packs.
 
-**Walk the routes** gives a heavier edge to one set of the network’s packs that answered a kind with every other network pack absent (`research/defrag/routes.py` writes the 17 routes to `site/routes.json`). In Guided degrees this is a view only: a listed question always runs on its original degree. In Explore the highlighted network plus the core and all vocabulary and value pages actually run. Every route includes the first degree’s network packs; of the 1,246 others, 995 are on at least one route. While a route shows the quarry repeats down the aisle, each repeat with the next route, and Next and Previous walk one length of it. Asking a guided question of a different kind than the last walks one length as well, past that kind’s route when it has one.
-
-![Walk the routes: the stones of one route for multiplication keep a heavier edge, the rest stand back, and the quarry repeats down the aisle](assets/route.png)
-
-## While Violetto answers
-
-Generation runs greedy on single-thread CPU/WASM with the complete 151,680-token vocabulary. A short question supplies the opening of an empty answer box; the worked example supplies only `Solution: ` after the closed thinking block. For menu questions the browser hashes its prompt IDs, output IDs and generated text and checks the natural stop. A mismatch is labeled; the visitor always sees the local generation. No target token or activation trace goes into inference.
-
-**Live writing** replaces the headline with the newest line of local output. The five tallest stones are the vocabulary: `token_embd` in five column slices, with one row for each token at the same height in each. The rows arrive as 593 pages of 256, so a slab is solid only at the heights of the pages that are here. [Violetto’s decode graph](https://github.com/ggml-org/llama.cpp/blob/0b51bb2/src/models/limite.cpp) reads those rows for every input token, and, because the file has no separate output matrix, picks every output token from them too. Hairlines mark the rows the prompt and the answer have used; a brighter one, with another just above and below it, and the dotted leader mark the token just written. Each comes in gradually. The same graph reads `value_embd[token ID]`, so each token read also lights its pack `v⌊ID / 256⌋` when that pack is present. These marks are row addresses, not influence on the next token. Stones that carry none are drawn at half tone so the marks stand out. The prompt’s rows appear together because the runtime reads the prompt as a batch. Only the long-form free input at degree VIII reports no IDs for what it writes, so it marks just the prompt’s rows.
-
-![The worked answer being written on the whole model: hairlines on the vocabulary slabs mark the rows read so far, and the dotted leader runs from the writing to the row of the token just written](assets/writing.png)
-
-## After an exact answer
-
-**Survey contours** appear only after an exact match. For each token, wider silver bands on a feed-forward stone mean its channel group held a larger share of that layer’s squared activation in a native recording. Bands travel in opposite directions for gains and losses; the motion and spacing of the lines are illustrative, not timing or connections between groups. The fixed silver rim marks packs introduced at the question’s degree, even if they were already on disk. A saved question keeps its original mask. Later-degree stones stay unmarked. During the replay the heavier row on the vocabulary slabs is the token each frame comes just before. Bands fade out behind the signature so it stays readable; that fade says nothing about those stones.
-
-All 533 listed questions have recordings, each made on the weights of its own degree. Only the matching file is requested, after generation, so the site host can infer which menu question was asked from that filename. Replay it without running the model again, or start the next question immediately. An unavailable recording never hides an answer. Free questions have no reference contours and request no recording.
-
-![The recording of an exact answer replayed: silver bands on the feed-forward stones show recorded activity before the third of six tokens](assets/recording.png)
+Try comparing **layer 46** with **`a46` alone**. The shifts average 87.4 points and 1.0 point respectively. That difference is a question to investigate. It does not measure what removing the other 27 stones alone would do.

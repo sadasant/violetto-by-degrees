@@ -59,7 +59,7 @@ async function inspect(quarry) {
       document.documentElement.scrollHeight - innerHeight,
     ]);
   await quarry.waitForFunction(() => document.getElementById('field').width !== 300); // The first frame is drawn.
-  const [left, right] = [[300, 200], [1100, 180]], // A face in each bank, at Playwright's 1280 × 720.
+  const [left, right] = [[470, 200], [1100, 180]], // Through the Cleft to the Vault, then a vocabulary slab.
     rest = [await tone(left), await tone(right)],
     ground = await still();
   assert.equal(await sheet.isVisible(), false);

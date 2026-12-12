@@ -2,15 +2,19 @@
 // actually uses. Never intercept weights, traces, user requests or another site on this origin.
 const scope = self.registration.scope;
 const files = new Set([
-  '', 'quarry.js', 'explore.js', 'volume.js', 'inference.js', 'assemble.js', 'quarry.css',
+  '', 'section.js', 'section.css', 'lens.js', 'world.js', 'geology.js', 'relief.js', 'strata.js', 'survey.js', 'cuts.json',
+  'classic.html', 'quarry.js', 'explore.js', 'volume.js', 'terrain.js', 'etch.js', 'quarry.css',
+  'signs.js', 'inference.js', 'assemble.js',
   'assets/NothingYouCouldDo.woff2', 'questions.json', 'routes.json', 'bank/index.json',
 ]);
 const runtime = new Set(['runtime/wllama.js', 'runtime/wllama.wasm', 'runtime/compat.wasm']);
-const cache = caches.open(`violetto-page-v1:${scope}`);
+const cache = caches.open(`violetto-page-v2:${scope}`);
 
-// Guided degrees may already have imported the module in this tab, before we took control.
-self.oninstall = (e) => e.waitUntil(cache.then((c) => c.addAll([...files, 'runtime/wllama.js'].map((name) => scope + name))));
-self.onactivate = (e) => e.waitUntil(self.clients.claim());
+// Take over from v1 before a returning explorer asks for its cached, unmetered runtime.
+self.oninstall = (e) => e.waitUntil(cache
+  .then((c) => c.addAll([...files, 'runtime/wllama.js'].map((name) => scope + name)))
+  .then(() => self.skipWaiting()));
+self.onactivate = (e) => e.waitUntil(Promise.all([self.clients.claim(), caches.delete(`violetto-page-v1:${scope}`)]));
 self.onfetch = (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(scope)) return;
   const name = e.request.url.slice(scope.length);

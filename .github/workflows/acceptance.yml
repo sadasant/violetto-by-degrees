@@ -2,7 +2,7 @@ name: Acceptance
 
 # Real inference in Chromium: the guided ladder and two separate exploratory downloads.
 # tools/browser-check.mjs with ALL=1 asks all 533 listed questions.
-# Each run downloads about 1.15 GB from the pinned Hub revision and takes several minutes,
+# Each run downloads about 1.5 GB from the pinned Hub revision and takes several minutes,
 # so it follows only changes to the site or its check, or a manual run.
 on:
   workflow_dispatch:
@@ -11,8 +11,12 @@ on:
       - site/**
       - tools/browser-check.mjs
       - tools/explore-check.mjs
+      - tools/layers-check.mjs
       - tools/worker-check.mjs
       - tools/prepare.py
+      - tools/instrument.py
+      - tools/meter.js
+      - recipe/cohorts.i32.gz
       - .github/workflows/acceptance.yml
 
 permissions:
@@ -41,5 +45,6 @@ jobs:
           python3 -m http.server 8000 --bind 127.0.0.1 --directory site &
           curl -sSf --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8000/
           node tools/worker-check.mjs http://localhost:8000
+          node tools/layers-check.mjs http://localhost:8000/ inference
           node tools/explore-check.mjs http://localhost:8000
           node tools/browser-check.mjs http://localhost:8000

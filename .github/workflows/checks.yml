@@ -41,5 +41,7 @@ jobs:
           for port in 8000 8001; do
             curl -sSf --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null "http://127.0.0.1:$port/"
           done
-          node tools/load-check.mjs http://localhost:8000/quarry.html static
-          node tools/load-check.mjs http://localhost:8001/quarry.html bundled
+          node tools/layers-check.mjs http://localhost:8000/ static
+          node tools/layers-check.mjs http://localhost:8001/ bundled
+          node tools/load-check.mjs http://localhost:8000/classic.html static
+          node tools/load-check.mjs http://localhost:8001/classic.html bundled

@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
-const base = new URL('#degrees', process.argv[2] || 'http://localhost:8000').href,
+const base = new URL('classic.html#degrees', process.argv[2] || 'http://localhost:8000').href,
   only = process.argv[3],
   here = dirname(fileURLToPath(import.meta.url)),
   work = await mkdtemp(join(tmpdir(), 'quarry-capture-'));
@@ -50,13 +50,13 @@ const fromList = async (page, id) => {
 };
 
 async function stills() {
-  const context = await launch({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 });
+  const context = await launch({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
   const page = context.pages()[0];
-  // The page is ink on black: 96 tones keep it whole at a quarter of the bytes.
+  // Sample the chalk at 2x before reducing to a page-width grayscale image.
   const shot = async (name, picture) => {
     const file = join(here, `${name}.png`);
     await writeFile(file, picture ?? (await page.screenshot()));
-    execFileSync('magick', [file, '-dither', 'None', '-colors', '96', `png8:${file}`]);
+    execFileSync('magick', [file, '-resize', '1280x', '-dither', 'None', '-colors', '64', `png8:${file}`]);
   };
   await page.goto(new URL('', base).href);
   await page.locator('#question').fill('6 × 7');
@@ -68,7 +68,7 @@ async function stills() {
   await page.locator('#mode').click();
   await page.locator('#choices button').first().waitFor();
   await page.waitForTimeout(1500);
-  await shot('first-visit'); // Nothing is here: every pack stands in outline.
+  await shot('first-visit');
   await page.locator('#choices [data-question="d-0864"]').click();
   await answered(page);
   await idle(page);
@@ -80,12 +80,15 @@ async function stills() {
   await page.locator('#survey').waitFor({ timeout: 120000 });
   await page.waitForTimeout(800);
   await shot('answered');
+  await page.locator('#map-open').click();
+  await page.locator('[data-place="1"]').click();
+  await page.waitForTimeout(3000);
   await page.locator('#survey').click();
   await legend(page, ', 3 of 6.');
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(500);
   await shot('recording'); // Silver bands: recorded activity before the third token.
   await page.locator('#survey').waitFor({ timeout: 120000 });
-  // A stone of the left bank that is on this device.
+  // A wall of the Vault that is on this device.
   const field = await page.locator('#field').boundingBox(),
     status = page.locator('#stone-facts dt:text-is("Status") + dd');
   for (const [x, y] of [[0.2, 0.3], [0.12, 0.25], [0.3, 0.3], [0.08, 0.45], [0.25, 0.2]]) {
@@ -101,6 +104,8 @@ async function stills() {
   await page.waitForTimeout(4000);
   await shot('route');
   await page.locator('#route [data-walk="0"]').click();
+  await page.locator('#map-open').click();
+  await page.locator('[data-place="0"]').click();
   // The worked answer needs the whole model and is long enough to be seen being written. Keep the
   // last picture taken while the leader showed and Violetto had not stopped, before and after it.
   for (let degree = 6; degree <= 8; degree++) await raise(page);

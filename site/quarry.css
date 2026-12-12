@@ -49,7 +49,7 @@ body {
   width: 100%;
   height: 100%;
   z-index: -2;
-  pointer-events: none;
+  touch-action: none;
 }
 header,
 main {
@@ -70,38 +70,41 @@ header {
 .plan {
   position: relative;
   margin: 6px 0 0;
-  width: clamp(150px, 15vw, 216px);
+  width: min(44vw, clamp(128px, 25svh, 224px));
+  box-shadow: 0 15px 45px 12px #000c;
+}
+#map-open {
+  display: block;
+  width: 100%;
+  min-height: 0;
 }
 #map {
   display: block;
   width: 100%;
+  aspect-ratio: 2.4;
   background: #000c;
   outline: 1px solid #444;
 }
 .plan figcaption {
   margin-top: 5px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: end;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   white-space: nowrap;
   font: 11px/1.4 var(--mono);
   letter-spacing: 0.035em;
   color: var(--pencil);
   text-shadow: 0 0 5px #000, 0 0 5px #000;
 }
-#inspect {
-  min-height: 28px;
-  width: max-content;
-  text-decoration: underline;
-  text-shadow: inherit;
-}
-body:has(#stone:not([hidden])) #inspect {
-  visibility: hidden;
+#place {
+  font: 15px var(--reading);
+  color: white;
 }
 .signature {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
+  flex-direction: column;
+  align-items: center;
+  text-shadow: 0 1px 6px black;
 }
 .signature span {
   font: clamp(28px, 3.3vw, 43px)/1.4 var(--hand);
@@ -121,6 +124,7 @@ footer,
 }
 .signature small {
   font-size: 10px;
+  letter-spacing: .19em;
   color: var(--pencil);
 }
 button,
@@ -200,7 +204,7 @@ main {
   padding-bottom: max(15px, env(safe-area-inset-bottom));
 }
 /* A pencil leader from the writing to the stone: above the stones, beneath the words. */
-#leader {
+#fork, #leader {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -208,23 +212,28 @@ main {
   z-index: -1;
   pointer-events: none;
 }
-/* It comes as the row lines do, not at once. */
-#leader:not([hidden]) {
-  animation: pencil 0.34s ease-out;
-}
-@keyframes pencil {
-  from {
-    opacity: 0;
-  }
-}
-#leader polyline {
-  fill: none;
-  stroke: #bbb;
-  stroke-dasharray: 3 4;
-}
-#leader circle {
+#fork polyline, #leader polyline {
   fill: none;
   stroke: #ddd;
+  stroke-width: .85px;
+}
+#fork circle, #leader circle {
+  fill: white;
+  stroke: #444;
+}
+#tag {
+  position: fixed;
+  width: max-content;
+  pointer-events: none;
+  text-align: center;
+  transform: translateX(-50%);
+  font-size: 22px;
+  text-shadow: 0 0 6px #000, 0 0 12px #000;
+}
+#tag small, #result small, #chart small {
+  display: block;
+  font: 11px/1.5 var(--mono);
+  color: #ddd;
 }
 /* One line of live writing. Its end stays in view; room above and below keeps tall strokes whole. */
 h1.writing {
@@ -369,6 +378,7 @@ footer button {
 #search button {
   min-width: 48px;
   text-align: right;
+  font-size: 22px;
 }
 #search:focus-within {
   border-color: white;
@@ -379,13 +389,13 @@ footer button {
   border: 0;
   background: transparent;
   color: var(--ink);
-  font: 21px/1.45 var(--reading);
+  font: 26px/1.4 var(--hand);
   padding: 8px 0;
   outline: none;
 }
 #question::placeholder {
   color: var(--secondary-ink);
-  font-style: italic;
+  font: clamp(21px, 6vw, 30px)/1.4 var(--reading);
 }
 .under {
   flex-wrap: wrap;
@@ -787,9 +797,6 @@ dialog .close {
   .signature span {
     font-size: 29px;
   }
-  .plan {
-    width: min(150px, calc(100vw - 2 * var(--edge) - 200px));
-  }
   /* On a route the ways on come first, so a longer name below never moves them. */
   .leaf.route {
     display: flex;
@@ -868,49 +875,171 @@ dialog .close {
     order: -1;
   }
 }
-/* One writing line in the aisle. Keep the camera and the line still as a question
-   becomes a download, then an answer. Only long questions and experiments scroll. */
+/* Keep the HUD at the foot of the stairs, even for a single line of writing. */
+main {
+  background: linear-gradient(transparent, #000c 28%, black 100%);
+  text-shadow: 0 0 5px #000, 0 0 12px #000;
+}
+body:not(.guided) {
+  --edge: clamp(16px, 3.4vw, 44px);
+}
 body:not(.guided) main {
-  height: clamp(min(330px, 65svh), 37svh, 380px);
-  min-height: 246px;
+  height: auto;
+  max-height: calc(100svh - 128px);
+  padding-top: 22px;
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+body:not(.guided) main:has(#stone:not([hidden])) {
+  min-height: min(60svh, 415px);
+}
+#stone {
+  background: linear-gradient(transparent, black 15%);
 }
 body:not(.guided) .leaf {
   display: block;
+  flex: 0 1 auto;
   align-self: center;
-  width: min(100%, 540px);
+  width: min(100%, 416px);
   text-align: center;
   overflow: hidden auto;
-  padding: 16px 4px 4px;
+  padding: 12px 5px 16px;
 }
 body:not(.guided) :is(.entry, .action) {
   overflow: visible;
 }
 body:not(.guided) .entry {
-  min-height: clamp(106px, 14svh, 138px);
-  padding-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 2px;
+  align-items: center;
+}
+body:not(.guided) #line {
+  order: -1;
+  margin: 0 0 6px;
+  font: 12px/1.5 var(--mono);
+  color: #ddd;
+}
+body:not(.guided) #result {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: center;
+  gap: 28px;
+  overflow-wrap: anywhere;
+}
+#comparison {
+  color: var(--pencil);
+  font: 31px/1.3 var(--hand);
+}
+#result > div { min-width: 0; }
+#echo {
+  align-self: center;
+  font: 26px var(--hand);
 }
 body:not(.guided) h1 {
-  font-size: clamp(35px, 7svh, 56px);
+  font-size: clamp(28px, 5.1svh, 40px);
+  line-height: 1.34;
 }
-body:not(.guided) :is(#held, .key, #inspect span), :is(#line, #folio, #quote, #storage, #hint):empty {
+body:not(.guided) :is(#held, .key), :is(#line, #folio, #quote, #storage, #hint):empty {
   display: none;
 }
-body:not(.guided) #inspect {
-  position: absolute;
-  inset: 0;
-  width: 100%;
+#origin .under { justify-content: center; gap: 0 18px; }
+#origin .under button { margin: 0; }
+#example { text-decoration: none; letter-spacing: .05em; }
+#origin:has(#test:not([hidden])):not(:has(#search:focus-within)) {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
 }
-.plan:has(#inspect:is(:hover, :focus-visible)) #map {
+#origin:has(#test:not([hidden])):not(:has(#search:focus-within)) #search {
+  border: none;
+  min-height: 44px;
+}
+#origin:has(#test:not([hidden])):not(:has(#search:focus-within)) #question {
+  flex: none;
+  width: 92px;
+  text-align: center;
+  cursor: text;
+}
+#origin:has(#test:not([hidden])):not(:has(#search:focus-within)) #question::placeholder,
+#origin .under :is(#test, #retry) {
+  font: 19px/1.35 var(--reading);
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-color: #999;
+}
+#origin:has(#test:not([hidden])):not(:has(#search:focus-within)) :is(#search button, #hint) {
+  display: none;
+}
+#origin:has(#retry:not([hidden])) #test { display: none; }
+#near small { display: block; }
+body.junction #title, .junction #near {
+  position: fixed;
+  bottom: 50svh;
+  left: max(25vw, 50vw - 295px);
+  transform: translateX(-50%);
+  width: min(45vw, 265px);
+  font: clamp(18px, 4.8vw, 25px)/1.14 var(--reading);
+  text-shadow: 0 1px 4px black, 0 1px 10px black;
+  letter-spacing: normal;
+  color: white;
+  text-align: center;
+  text-decoration: none;
+  padding: 7px 3px;
+  background: radial-gradient(ellipse, #000a, transparent 72%);
+}
+body.junction:has(#near:not([hidden])) #title {
+  left: min(75vw, 50vw + 295px);
+}
+.junction #title::after { content: attr(data-toll); }
+.junction #title::after, .junction #near small {
+  display: block;
+  font: clamp(10px, 2.6vw, 12px)/1.35 var(--mono);
+  margin-top: 6px;
+  text-wrap: balance;
+}
+.junction #near small { text-decoration: underline; }
+body.junction #line { font: 25px/1.3 var(--hand); }
+.junction #quote { margin: 9px auto 0; }
+#chart {
+  width: min(880px, 96vw);
+  max-width: calc(100% - 28px);
+  max-height: 94svh;
+}
+#chart nav button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #333;
+}
+#chart nav button[aria-current=true] {
+  text-decoration: underline;
+}
+#chart nav small {
+  pointer-events: none;
+}
+#atlas {
+  width: 100%;
+  height: min(46svh, 62vw);
+  cursor: crosshair;
+}
+#map-open:is(:hover, :focus-visible) #map {
   outline-color: var(--ink);
 }
 body:not(.guided) footer {
   background: none;
-  font-size: 12px;
+  font-size: clamp(10px, 2.65vw, 12px);
+  gap: 4px;
+  flex-wrap: wrap;
+  row-gap: 14px;
 }
 .leaf:has(#explore[hidden], #experiment[hidden]) + footer #again {
   display: none;
 }
-#again, #menu-open {
+#again, #menu-open, #replay {
   margin-left: auto;
 }
 #menu-open {
@@ -925,10 +1054,7 @@ body:not(.guided) #pause {
   body:not(.guided) h1 {
     font-size: min(42px, 10vw);
   }
-  body:not(.guided) .entry {
-    min-height: 92px;
-  }
-  #question, .accent {
+  .accent {
     font-size: 17px;
   }
   #storage, .under .label, .under button, #amount {
@@ -943,7 +1069,6 @@ body:not(.guided) #pause {
     font-size: 28px;
   }
   body:not(.guided) .entry {
-    min-height: 64px;
     padding-bottom: 2px;
   }
   body:not(.guided) #line, #storage {

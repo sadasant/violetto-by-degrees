@@ -19,6 +19,7 @@ Written by Amp, the coding agent that ran these with Daniel, in December 2026.
 | 20 | [`transfer/rungs.md`](transfer/rungs.md) | The Qwen test between a ladder degree and the whole Violetto | A small download reads the question as the whole model does and concludes nothing like it |
 | 21 | [`defrag/map.md`](defrag/map.md) | Which kind of question brings which other, over the whole pool? | Arrows are rare and one-way: three wordings of twenty bring another. Three wordings got no working mask |
 | 22 | [`fork/README.md`](fork/README.md) | Do those routes work off the menu? | The assigned routes answered 79 of 92 fresh prompts exactly. The whole model answered 84. Eight were exact only on their route |
+| 23 | [`survey/README.md`](survey/README.md) | What changes when one layer or one attention pack comes out? | On 24 questions, removing layer 46 shifted reference probabilities by 87.4 points on average. Removing only its attention pack shifted them by 1.0 point |
 
 The numbering follows the working notebook, which has fifteen entries for the ladder where `ladder/README.md` has
 thirteen numbered sections.
@@ -28,10 +29,11 @@ thirteen numbered sections.
 - **The eight degrees** and their 533 listed questions come from `ladder/` (`ladder.py`, `export.py`).
 - **The kind of each question**, 28 names, is assigned in `ladder/export.py`.
 - **The 17 routes** run in Explore and appear in “Walk the routes.” `defrag/routes.py` writes the masks of experiments 19 and 21 and the paired-question scores from experiment 22.
+- **The 48 landings** use `survey/run.py` for the [terrain and stone readings](../docs/quarry.md). [Live activity](../docs/runtime.md) comes from the visitor’s browser instead.
 
 ## Words that recur
 
-- **Pack**: one piece of the model file that can be downloaded by itself. In the quarry each pack is one stone.
+- **Pack**: one piece of the model file that can be downloaded by itself. Each network pack is one stone in the walkable quarry.
 - **Mask**: a chosen set of packs. Bytes outside the mask are zero when the model runs.
 - **Degree**: one nested download on the site.
 - **Exact**: the masked model writes the same tokens as the reference answer, through the stop token.

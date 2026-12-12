@@ -17,24 +17,38 @@ RUNTIME = [
     ('wllama', 'esm/wasm/wllama.wasm', 'wllama.wasm', 'b012436a101ede8c877f2d26644c3181429d4fb8da4fd90c356110d86bfd74a6'),
     ('wllama-compat', 'wasm/wllama.wasm', 'compat.wasm', '6c5445f579a152c19ccad65aacebb57084d1db2f1b87ad473fa3acc0051ac72f'),
 ]
+# Pin the shipped files too: a new upstream build must never inherit old graph offsets.
+INSTRUMENTED = {
+    'wllama.js': 'f021ed29e90f88746392cf3d109b25de302c8e5ea4b384b0580a51f50f8d77b0',
+    'wllama.wasm': 'dee33fc047e751448e6a74b80a6ba438a56a5afa25de02aa4bec64011e1e6b09',
+    'compat.wasm': 'b1df93ba55040c63260712c8ca52df877c782fcbde7af46fef9c5d1e8900c977',
+}
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 def runtime():
+    if __package__:
+        from .instrument import instrument_js, instrument_wasm
+    else:
+        from instrument import instrument_js, instrument_wasm
     dest = ROOT/'site/runtime'; dest.mkdir(exist_ok=True)
     archives = {}
     for package, source, name, digest in RUNTIME:
         path = dest/name
-        if path.exists() and sha(path.read_bytes()) == digest:
-            continue
-        if package not in archives:
-            url = f'https://registry.npmjs.org/@wllama/{package}/-/{package}-4.0.0.tgz'
-            with urllib.request.urlopen(url) as response:
-                archives[package] = tarfile.open(fileobj=io.BytesIO(response.read()), mode='r:gz')
-        data = archives[package].extractfile('package/'+source).read()
-        if sha(data) != digest: raise ValueError('Unexpected runtime: '+name)
-        path.write_bytes(data)
+        data = path.read_bytes() if path.exists() else b''
+        cached = sha(data)
+        if cached == INSTRUMENTED[name]: continue
+        if cached != digest:
+            if package not in archives:
+                url = f'https://registry.npmjs.org/@wllama/{package}/-/{package}-4.0.0.tgz'
+                with urllib.request.urlopen(url) as response:
+                    archives[package] = tarfile.open(fileobj=io.BytesIO(response.read()), mode='r:gz')
+            data = archives[package].extractfile('package/'+source).read()
+            if sha(data) != digest: raise ValueError('Unexpected runtime: '+name)
+        built = instrument_js(data) if name == 'wllama.js' else instrument_wasm(name, data)
+        if sha(built) != INSTRUMENTED[name]: raise ValueError('Unexpected instrumented runtime: '+name)
+        path.write_bytes(built)
 
 def encode(raw, segments):
     payload = bytearray()

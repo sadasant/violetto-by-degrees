@@ -45,7 +45,7 @@ async function guided(page) {
 }
 try {
   const { context, page, requests } = await visit();
-  assert.deepEqual(await page.locator('main button:visible').allTextContents(), ['Ask', 'Routes', 'Menu']);
+  assert.deepEqual(await page.locator('main button:visible').allTextContents(), ['Ask', 'Try 1 + 1', 'Routes', 'Menu']);
   assert.equal(await page.locator('#count').innerText(), '0 stones');
   const load = await page.evaluate(() => {
     const [document] = performance.getEntriesByType('navigation');
@@ -73,7 +73,7 @@ try {
   const before = requests.length;
   for (const [question, route, price] of [['13 × 4', 'Multiplication', '283.8'], ['1 + 1', 'Sums', '278.3'], ['Why?', 'Whole model', '581.9']]) {
     await page.fill('#question', question);
-    if (route !== 'Whole model') assert.equal(await page.innerText('#hint'), `${route} · ${price} MB to download`);
+    if (route !== 'Whole model') assert.equal(await page.innerText('#hint'), `${route}: ${price} MB to download`);
     await page.press('#question', 'Enter');
     assert.equal(await page.innerText('#title'), route);
     assert.equal(await page.innerText('#accept'), `Download ${price} MB & ask`);
@@ -107,6 +107,13 @@ try {
   const keys = plain.page.keyboard;
   await keys.press('Tab');
   await keys.press('Enter');
+  await plain.page.locator('#chart').waitFor();
+  for (const place of ['Cleft', 'Vault', 'Ridge']) {
+    await keys.press('Tab');
+    assert.match(await plain.page.locator(':focus').innerText(), new RegExp(place));
+  }
+  await keys.press('Tab');
+  await keys.press('Enter');
   assert.equal(await plain.page.locator('#stone-name:focus').innerText(), 'File header');
   await keys.press('Tab'); // Previous
   await keys.press('Tab'); // Next
@@ -114,7 +121,7 @@ try {
   assert.match(await plain.page.locator('#stone-kind').innerText(), /stone 2 of /i);
   await keys.press('Escape');
   assert.equal(await plain.page.locator('#stone').isVisible(), false);
-  assert.equal(await plain.page.locator('#inspect:focus').count(), 1);
+  assert.equal(await plain.page.locator('#map-open:focus').count(), 1);
   await plain.context.close();
 
   // Saved bundles restore their stones and questions, with or without a last-run record.

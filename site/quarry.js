@@ -1,4 +1,4 @@
-import { recoverIdleImage, openSlice, download, generate } from './inference.js';
+import { cacheName, enableOffline, recoverIdleImage, openSlice, download, generate } from './inference.js';
 import { quarry } from './volume.js';
 import { explorer } from './explore.js';
 
@@ -7,16 +7,13 @@ const $ = (id) => document.getElementById(id),
 let stages; // One name per degree, from how many questions it adds.
 let kinds; // Every kind of question: its listed questions, and the first degree with more than half of them.
 let lastKind; // The kind last asked stays open in the list.
-let asked; // The kind of the question last asked: where along the aisle the eye stands.
+let firstRoute;
 let routes, lab, packs, degrees;
 let guided = location.hash === '#degrees';
 let routeAt = -1; // The route the quarry shows, if any.
 const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const top = () => degrees.length - 1;
-const reading = document.querySelectorAll('.entry, .action'); // The stones stay above these.
-const openScene = () =>
-  (scene ??= quarry($('field'), bank, reading, $('leader'), document.querySelector('.signature'), $('map')));
-const cacheName = `violetto-degrees-v2:${new URL('.', location.href).pathname}`;
+const openScene = () => (scene ??= quarry(bank, routes, choose));
 // The six-degree bank cut the same weights differently. None of its bundles can be used here.
 globalThis.caches?.delete(cacheName.replace('-v2:', '-v1:')).catch(() => {});
 const lastRunKey = 'violetto-quarry:last-run';
@@ -202,6 +199,8 @@ function menu() {
   fit();
 }
 function caption(folio, title, line, kinds) {
+  $('comparison').hidden = true;
+  $('using').textContent = '';
   $('folio').textContent = folio;
   $('title').textContent = title;
   $('title').classList.remove('writing', 'more');
@@ -292,7 +291,7 @@ const room = new ResizeObserver(fit);
 for (const box of [column, document.querySelector('.entry')]) room.observe(box);
 
 // One line under the question says what the stones are showing at this moment.
-const used = 'Fine lines: every row this answer used.';
+const used = 'Fine lines: recent token rows.';
 const mapRest = 'On the map, dim packs are missing; lighter packs are saved here.';
 function key(text, map = 'White on the map: vocabulary packs used for this answer.') {
   $('legend').textContent = text;
@@ -304,7 +303,7 @@ function restKey() {
       ? 'Faint outlines: weight packs not here yet.'
       : missing(top()).length
         ? 'Stones: weight packs saved here. Faint outlines: the rest.'
-        : 'Each stone is one weight pack. The five tallest hold the vocabulary.',
+        : 'Each stone is one weight pack. The five slabs in the Cleft hold the vocabulary.',
     mapRest,
   );
 }
@@ -345,12 +344,14 @@ let recording, frameTimer;
 function clearSurvey() {
   recording?.abort();
   clearTimeout(frameTimer);
+  $('replay').hidden = $('overhead').hidden = true;
+  $('replay').onclick = $('overhead').onclick = null;
+  $('echo').textContent = '';
   survey.hidden = true;
   survey.onclick = null;
   scene?.read();
   scene?.contour();
 }
-$('field').addEventListener('webglcontextlost', clearSurvey);
 
 // Fetch only the matched question's native recording. Neither the file nor its timing
 // participates in generation; a new question can interrupt the fetch or the replay.
@@ -381,13 +382,14 @@ async function showSurvey(q, tokens, input) {
         : !q.worked && !/\d/.test(piece)
           ? 'a formatting token'
           : `“${piece}”`;
-    scene.contour(k ? frame(k - 1) : null, frame(k), q.stage, (interval * 0.65) / 1000);
+    scene.contour({ ff: frame(k) }, q.stage);
     // The bright row is the token this frame comes just before.
     scene.read([...input, ...tokens.slice(0, k + 1).map((t) => t.id)], q.stage, true);
     survey.hidden = true;
     key(`Bright line: the row of ${label}, ${k + 1} of ${tokens.length}. Silver bands: recorded activity before it.`);
     frameTimer = setTimeout(() => {
       if (!last) return show(k + 1);
+      scene.contour();
       scene.read([...input, ...tokens.map((t) => t.id)], q.stage);
       key(used);
       survey.hidden = false;
@@ -397,18 +399,41 @@ async function showSurvey(q, tokens, input) {
   show(0);
 }
 
-// A failed installation must not prevent an online run. Wait for activation so the very
-// first model load passes through the offline cache, including this browser’s WASM variant.
-async function enableOffline() {
-  if (!navigator.serviceWorker || navigator.serviceWorker.controller) return;
-  const registration = await navigator.serviceWorker.register('./offline.js');
-  const worker = registration.installing ?? registration.active;
-  if (worker) await new Promise((resolve) => {
-    worker.onstatechange = () => {
-      if (['activated', 'redundant'].includes(worker.state)) resolve();
-    };
-    worker.onstatechange();
-  });
+// Local samples belong only to this run. Pace a replay by visible output tokens,
+// without delaying generation or inventing frames for unmeasured tokens.
+function replayAnswer(q, samples, result, input) {
+  const frames = samples.filter(({ index }) => index < result.tokens.length &&
+    result.pieces.slice(0, index).join('').length < result.answer.length);
+  if (!frames.length) return;
+  const buttons = [$('overhead'), $('replay')], title = $('title');
+  function play(i) {
+    const sample = frames[i];
+    for (const b of buttons) b.disabled = !!sample;
+    if (!sample) {
+      $('echo').textContent = result.answer;
+      scene.read([...input, ...result.tokens], q.stage);
+      return;
+    }
+    const prefix = result.pieces.slice(0, sample.index + 1).join('');
+    $('echo').textContent = prefix;
+    // Reveal only the ink the model actually wrote. Leave partial answers and
+    // their explanatory headlines intact, including for screen readers.
+    if (title.textContent === result.answer && result.answer.startsWith(prefix)) {
+      const ink = document.createElement('span'), rest = document.createElement('span');
+      ink.textContent = result.pieces[sample.index];
+      rest.textContent = result.answer.slice(prefix.length);
+      rest.style.opacity = '.32';
+      title.replaceChildren(result.pieces.slice(0, sample.index).join(''), ink, rest);
+      ink.animate([{ opacity: .32 }, { opacity: 1 }], { duration: 240, delay: 420, fill: 'backwards' });
+    }
+    scene.contour(sample, q.stage, q.route.on, q.omit);
+    scene.read([...input, ...result.tokens.slice(0, sample.index + 1)], q.stage, true);
+    frameTimer = setTimeout(() => play(i + 1), i === frames.length - 1 ? 1300 : 760);
+  }
+  for (const b of buttons) {
+    b.hidden = b.disabled = false;
+    b.onclick = () => play(0);
+  }
 }
 
 async function run(q) {
@@ -435,15 +460,14 @@ async function run(q) {
   const consent = [...wanted].filter((id) => !saved.has(id)),
     cost = bytes(consent),
     mask = q.route ? `${q.route.mask}:${q.omit ?? ''}` : q.stage,
-    heading = q.route ? (q.omit ? `Without ${q.omit}` : '') : `Degree ${stages[q.stage]}`;
-  // A question of another kind stands further along the aisle, or back. The quarry walks one length
-  // of itself to it and shows on the way one route for that kind, when one was measured.
-  const names = [...kinds.keys()],
-    turn = !cost && q.kind && asked && q.kind !== asked ? (names.indexOf(q.kind) > names.indexOf(asked) ? 1 : -1) : 0,
-    way = turn ? routes?.find((r) => r.kind === q.kind) : null,
-    walking = turn && scene?.pass(way?.on, turn);
-  if (q.kind) {
-    asked = q.kind;
+    heading = q.route ? '' : `Degree ${stages[q.stage]}`;
+  if (q.route) {
+    if (q.omit || q.restore) scene.pin(q.omit || $('pack').value, !!q.omit);
+    else {
+      scene.pin();
+      // A new question on the same stones should leave you where you asked it.
+      if (cost || loaded !== mask) scene.depart(firstRoute && firstRoute !== q.route.mask ? 2 : 1, cost ? 0 : 1);
+    }
   }
   caption(
     heading,
@@ -457,8 +481,7 @@ async function run(q) {
     $('progress').style.setProperty('--done', '0%');
   }
   restKey();
-  if (cost) key('A stone rises when its pack is checked and saved here.', mapRest);
-  else if (walking && way) key(`On the way, heavier edges: one route for ${q.kind}.`, mapRest);
+  if (cost) key('A stone brightens when its pack is checked and saved here.', mapRest);
   $('title').focus({ preventScroll: true });
   function phase(label) {
     step = `${q.route ? 'Exploration' : `Degree ${roman[q.stage]}`} · ${label}`;
@@ -483,6 +506,7 @@ async function run(q) {
     if (cost) {
       const left = bytes(consent.filter((id) => !saved.has(id)));
       if (q.route) {
+        scene.advance((cost - left) / cost);
         $('amount').textContent = `${mb(cost - left)} of ${mb(cost)}`;
         $('progress').style.setProperty('--done', `${100 * (cost - left) / cost}%`);
       } else $('status').textContent = `${mb(cost - left)} of ${mb(cost)} saved for this degree.`;
@@ -545,13 +569,14 @@ async function run(q) {
     key(
       q.id === 'free'
         ? 'Fine lines: the rows of your question’s tokens. A free answer reports no token IDs of its own.'
-        : 'Fine lines on the tallest stones: the rows of your question’s tokens.',
+        : 'Fine lines in the Cleft: the rows of your question’s tokens.',
     );
     phase('Generating an answer');
     controller = new AbortController();
     $('pause').textContent = 'Stop generation';
     $('pause').hidden = false;
-    const { c, exact, input } = await generate(slice.model, q, controller.signal, (text, input, written) => {
+    const samples = [];
+    const { c, exact, input } = await generate(slice.model, q, controller.signal, (text, input, written, sample) => {
       // Only the newest line is written in the headline. Verify and retain the unmodified output.
       // Don't print a pending TeX box command as if “boxed” were part of the answer.
       const visible = q.worked ? text.replace(/\\boxed\{([^{}]*)$/, '$1').replace(/\\(?:boxed)?$/, '') : text.split('}')[0];
@@ -559,6 +584,10 @@ async function run(q) {
       if (line) write(line);
       // Before the first token these are the prompt's rows. Free text reports no IDs of its own.
       const picked = written.length > 0;
+      if (q.route && sample && !text.includes('}')) {
+        samples.push(sample);
+        scene.contour(sample, q.stage, q.route.on, q.omit);
+      }
       if (picked) key('Bright line: the row of the token just written.');
       scene?.read([...input, ...written], q.stage, picked, picked && pen.isConnected ? pen : null);
     });
@@ -582,6 +611,10 @@ async function run(q) {
       stop: c.finish_reason,
       answer: short || readable(c.text),
     };
+    if (result) {
+      firstRoute ??= q.route.mask;
+      replayAnswer(q, samples, result, input);
+    }
     if (!short) {
       answer.textContent = readable(c.text);
       answer.hidden = false;
@@ -595,7 +628,7 @@ async function run(q) {
     record(`Completed · ${step}`);
     if (q.id === 'free') key('Fine lines: the rows of your question’s tokens. A free answer has no token IDs or recording.');
     else key(used);
-    if (exact && !$('field').hidden) void showSurvey(q, c.logprobs.content, input);
+    if (exact) void showSurvey(q, c.logprobs.content, input);
   } catch (e) {
     $('title').removeAttribute('aria-busy');
     scene?.read();
@@ -682,7 +715,7 @@ const holds = {
   ],
 };
 let chosen = -1;
-function sheet({ id, size, group, here, kin, marked, share, rows, page, shelved }) {
+function sheet({ id, size, group, here, kin, marked, share, rms, rows, page, shelved, ways }) {
   const [kind, name, family, says] = holds[id[0]](...(id.match(/\d+/g) ?? [])),
     others = group ? group.members.length - 1 : 0;
   $('stone-kind').textContent = `${kind} ╱ stone ${count(chosen + 1)} of ${count(bank.order.length)}`;
@@ -691,6 +724,7 @@ function sheet({ id, size, group, here, kin, marked, share, rows, page, shelved 
   const facts = [
     ['Lit above', `${family}: ${count(kin[0])} stone${kin[0] > 1 ? 's' : ''}, ${weigh(kin[1])}, ${count(kin[2])} here`],
     ['Pack', id],
+    ['Routes', ways.length === routes.length ? 'All 17 routes' : ways.map(r => r.kind).join(', ') || 'No named route'],
     ['Size', `${weigh(size)} compressed`],
     ...(group
       ? [
@@ -706,12 +740,12 @@ function sheet({ id, size, group, here, kin, marked, share, rows, page, shelved 
           ['Rows here', `${count(Math.min(151680, shelved * 256))} of 151,680, in ${shelved} of 593 pages`],
         ]),
   ];
-  // Only while an answer's marks show. The share is of the recording's frame on the stones now.
+  // Inspect the last measured token even after its ripple has faded.
   if (marked)
     facts.push([
       'This answer',
-      share !== null
-        ? `${(100 * share).toFixed(1)}% of its layer’s recorded activation in the frame shown`
+      rms != null ? `Attention output RMS ${rms.toPrecision(3)} in this frame` : share != null
+        ? `${(100 * share).toFixed(1)}% of its layer’s squared activation in this frame`
         : rows
           ? `${rows} token rows marked`
           : page
@@ -738,8 +772,8 @@ function leaveRoute() {
   fit(); // The window may have changed while the route was shown.
   return true;
 }
-// Show route `i`, or none with -1. From one route to another the quarry walks by, forward or back.
-function showRoute(i, dir = 1) {
+// Preview a route without moving the camera or changing a guided question's mask.
+function showRoute(i) {
   if (busy) return;
   if (i < 0) {
     if (leaveRoute()) resumeCaption();
@@ -749,7 +783,7 @@ function showRoute(i, dir = 1) {
   if (routeAt < 0) clearSurvey(); // An answer's marks and a route would dim each other's stones.
   routeAt = i;
   const r = routes[i],
-    [stones, size, here] = openScene().walk(routes, i, dir);
+    [stones, size, here] = openScene().walk(routes, i);
   document.querySelector('.leaf').classList.add('route');
   $('route').hidden = false;
   $('status').textContent = '';
@@ -765,14 +799,14 @@ function showRoute(i, dir = 1) {
 $('route-open').onclick = () => showRoute(Infinity);
 $('route').onclick = (e) => {
   const step = e.target.dataset.walk;
-  if (step) showRoute(+step ? (routeAt + +step + routes.length) % routes.length : -1, +step); // Past the last is the first.
+  if (step) showRoute(+step ? (routeAt + +step + routes.length) % routes.length : -1);
 };
 addEventListener('keydown', (e) => {
   if (routeAt < 0 || chosen >= 0 || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') showRoute(-1);
   else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     const step = e.key === 'ArrowRight' ? 1 : -1;
-    showRoute((routeAt + step + routes.length) % routes.length, step);
+    showRoute((routeAt + step + routes.length) % routes.length);
   }
 });
 function choose(i) {
@@ -780,21 +814,34 @@ function choose(i) {
   chosen = i;
   $('stone').hidden = i < 0; // The stylesheet hides the writing while a sheet is open.
   scene.select(i, sheet);
-  if (i < 0) $('inspect').focus({ preventScroll: true });
+  if (i < 0) $('map-open').focus({ preventScroll: true });
   else if (opening) $('stone-name').focus();
 }
-$('inspect').onclick = () => choose(0);
+$('inspect').onclick = () => { $('chart').close(); choose(0); };
 $('stone').onclick = (e) => {
   const step = e.target.dataset.step;
   if (step) choose(+step ? (chosen + +step + bank.order.length) % bank.order.length : -1);
 };
-addEventListener('keydown', (e) => e.key === 'Escape' && chosen >= 0 && choose(-1));
+addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape' && chosen >= 0) choose(-1);
+  if (routeAt < 0 && !e.target.closest('input,textarea,select') && ['ArrowLeft','ArrowRight'].includes(e.key))
+    scene?.turn(e.key === 'ArrowRight' ? .4 : -.4);
+});
 // The stone under the pointer, when the pointer is on the quarry and not on the page's writing.
 const stoneAt = (e) =>
   e.target.closest('main, dialog, button, a, .plan') ? -1 : (scene?.pick(e.clientX, e.clientY) ?? -1);
 // Not `click`: iOS Safari sends none for a tap on plain page background.
-let down;
-addEventListener('pointerdown', (e) => (down = e.isPrimary ? e : null));
+let down, lastX;
+addEventListener('pointerdown', (e) => {
+  down = e.isPrimary && !e.target.closest('main, dialog, button, a, header') ? e : null;
+  lastX = e.clientX;
+});
+addEventListener('pointermove', (e) => {
+  if (!down || e.pointerId !== down.pointerId) return;
+  scene?.turn((lastX - e.clientX) * 3.6 / innerWidth);
+  lastX = e.clientX;
+});
 addEventListener('pointercancel', () => (down = null));
 addEventListener('pointerup', (e) => {
   const tap = down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 10;
@@ -835,6 +882,7 @@ $('mode').onclick = () => {
   leaveRoute();
   scene?.walk([], -1);
   scene?.pin();
+  scene?.go(0);
   $('status').textContent = '';
   answer.hidden = true;
   guided = !guided;
@@ -869,7 +917,7 @@ async function initialize() {
     const bits = Uint8Array.from(atob(r.bits), (c) => c.charCodeAt(0));
     r.on = Uint8Array.from(bank.order, (_, j) => (bits[j >> 3] >> (j & 7)) & 1);
   }
-  lab = explorer({ bank, routes, top: top(), bytes, saved: () => saved, openScene, caption, key, run });
+  lab = explorer({ bank, routes, top: top(), bytes, saved: () => saved, openScene, caption, key, run, clearSurvey });
   if (!globalThis.caches || !globalThis.DecompressionStream)
     throw Error('Use a recent browser on HTTPS with site storage enabled.');
   // Queue cleanup behind any live model in another tab, without delaying the menu.

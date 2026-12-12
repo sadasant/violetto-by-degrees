@@ -1,21 +1,18 @@
 # Violetto by Degrees
 
-**Ask a question, see which pieces of a language model it could bring to your browser, then try taking one away.**
+**How much of a language model do you need for the question in front of you?**
 
-[![The explorer previews 6 × 7. Bright outlines mark the multiplication route. The browser would download 283.8 MB of weights.](docs/assets/explore.png)](https://sadasant.github.io/violetto-by-degrees/)
+[![Play the narrated walkthrough of Violetto by Degrees](docs/assets/walkthrough.webp)](https://sadasant.github.io/violetto-by-degrees/walkthrough.html)
 
-**[Open the quarry](https://sadasant.github.io/violetto-by-degrees/)** and try `6 × 7`. Your wording suggests one of 17 sets of weights in Paradigma’s [Limite-1B-Violetto](https://paradigma.inc/blog/limite-1b-violetto/). You can change the route, see the exact question and check the cost before you download. Violetto writes the answer on your device. The suggestion uses words and operators, never a computed answer.
+**[Enter the quarry](https://sadasant.github.io/violetto-by-degrees/)** · [Watch the 3:17 walkthrough](https://sadasant.github.io/violetto-by-degrees/walkthrough.html) · [4K, 1080p and captions on Hugging Face](https://huggingface.co/datasets/sadasat/violetto-by-degrees-film) · [Changelog](CHANGELOG.md)
 
-The multiplication route takes **283.8 MB of weights** from an empty browser. A different first question, *Which value is smaller: 7 or 15?*, takes **272.9 MB**. Download multiplication first and that second route costs just **59.1 MB more**. The browser reuses the overlap and leaves out everything outside the chosen route, even weights you already have. A first run also needs the runtime, room for a 670 MB temporary file and substantial RAM.
+Daniel Rodríguez and Astra 6.3 split Paradigma’s [Limite-1B-Violetto](https://paradigma.inc/blog/limite-1b-violetto/) into pieces your browser can fetch as you need them. Walk through the model’s 48 layers for free, or ask a question. Your words and operators suggest one of 17 overlapping sets of weights. You can change the set, read the exact prompt and check the cost before you download. Violetto writes the answer on your device.
 
-The drawing is a quarry. A stone’s volume measures compressed bytes. It rises when those bytes are verified and saved. After multiplication, choose **Experiment** and ask *What is half the number 26?* on those same stones, offline. Try **Lift & rerun** on `a36`, compare the first changed token, then put it back. Repeat with 12. Open [My notebook](docs/quarry.md) in the menu to keep a counterexample or share one experiment as a file. Your questions stay local, though [download requests can give away a topic](docs/degrees.md).
+**Try `1 + 1`, then `6 × 7`.** In the film the Sums weights gave us `2`, then `49`. Multiplication reused 232.0 MB, added 51.7 MB and answered `42`. The browser leaves out everything outside the chosen set, even weights you already have. Allow space for the runtime, a 670 MB temporary file and substantial RAM. Your text stays local, though [downloads can give away the topic](docs/degrees.md).
+
+**Did a moving wall matter?** The [terrain](docs/quarry.md) comes from [96 cuts to the full model](research/survey/README.md). The ripples on the walls and map come from [activity measured during your own run](docs/runtime.md). After multiplication, choose **Walk to a36**. Ask for half of 26, lift that attention pack and put it back. Repeat with 12. The same cut broke one answer and fixed the other.
 
 **These are experiments.** A name like “multiplication” describes the questions used to find a route. It does not describe everything those weights do or guarantee a correct answer. See [what happened on new questions](research/fork/README.md). For the original, checked experiment choose **[Guided degrees](https://sadasant.github.io/violetto-by-degrees/#degrees)**. The eight downloads start with 65.8 MB and one question: *Add zero to 6. What do you get?*
-
-<p align="center">
-  <img alt="Guided degrees on a phone-sized screen: 65.8 MB of stones rise, Violetto writes 6, a second download adds 23 questions, and it answers which prime is even" src="docs/assets/first-question.gif" width="300"><br>
-  <sub>Forty seconds of Guided degrees, unedited: real downloads and real inference. Recorded without a GPU, so the motion is coarser than on a phone.</sub>
-</p>
 
 ## Half a model does not know half of what the model knows
 
@@ -32,7 +29,7 @@ The drawing is a quarry. A stone’s volume measures compressed bytes. It rises 
 
 - **Width does not grow in step with bytes.** The first 65.8 MB, a ninth of the file, answer one question. By 274.5 MB, under half of it, 362 of the 533 are answered. The last two downloads are 271.3 MB and add 60.
 - **More weights can make an answer wrong.** 16 questions the second degree answers are wrong again on the third. The page reopens each question with the weights of its own degree.
-- **No part of the file belongs to a kind of question.** For 17 kinds, such as sums, there is a set of packs that answers the kind with the rest of the network absent. The sets overlap everywhere: of the 1,246 packs outside the first degree, 995 are in at least one set and 19 are in all of them. **Walk the routes** on the page shows each set.
+- **The sets overlap.** Of the 1,246 network packs outside the first degree, 995 are in at least one of the 17 sets and 19 are in all of them. **Walk the routes** in Guided degrees shows each set.
 - **An ability rarely brings another.** Weights found for one kind of question answer that kind and little else. Where they do bring another, the larger task brings the smaller: weights for the least of three answer the smaller of two, and not the reverse.
 
 These are measurements on one small model and 533 listed questions. [The research records](research/README.md) hold the experiments in order, with the predictions that were wrong, and [`evidence/`](evidence/README.md) says what the questions do not establish.
@@ -52,7 +49,9 @@ Open `http://localhost:8000` and choose a question. The weights come from a [pin
 
 | When you want to | Read |
 | --- | --- |
-| **Understand the drawing** | [Read the quarry](docs/quarry.md): what a stone, a hairline, a silver band and a route each mean, and what they do not |
+| **Understand the drawing** | [Field guide](docs/quarry.md): read the terrain, follow a token and try a cut |
+| **Compare tokens or export a notebook entry** | [Classic explorer and guided degrees](docs/classic.md) |
+| **Check the terrain against the measurements** | [Survey recipe, scores and controls](research/survey/README.md) |
 | **Know what a download costs** | [What a degree brings, and where it is kept](docs/degrees.md): the counts, storage, and what the network sees |
 | **Run or test it** | [Run it, and check it](docs/run.md) |
 | **Verify a number** | [Rebuild the bank, or a recording](docs/rebuild.md) from the source model file, byte for byte |
@@ -67,7 +66,7 @@ Open `http://localhost:8000` and choose a question. The weights come from a [pin
 | [`evidence/`](evidence/) | Questions and answers as measured |
 | [`research/`](research/) | Every experiment, with its scripts and result files |
 | [`tools/`](tools/) | Prepare the runtime, rebuild the bank, and check the quarry |
-| [`docs/`](docs/) | The guides above, and the pictures on this page with [the script that takes them](docs/assets/capture.mjs) |
+| [`docs/`](docs/) | The guides above and [the script that captures the Classic views](docs/assets/capture.mjs) |
 
 ## Checked
 
@@ -75,6 +74,6 @@ Every pull request checks the catalog against the recipe, the questions against 
 
 ## License and credits
 
-The project’s original code, documentation and research materials are available under the [MIT License](LICENSE). The third-party model, runtime and font keep their separate licenses below.
+The project’s original code, documentation and research materials are available under the [MIT License](LICENSE). The film includes synthesized narration by Juno. [Voice by Underdog Woof](https://underdog.ai/woof), under the [Underdog Non-Commercial License](https://huggingface.co/LoyalAI/Underdog-Woof/blob/be702960539777fc3f698e54335276a8391b00f9/LICENSE). The voice audio is separate from the MIT release.
 
 Model: Paradigma. GGUF quantization: mradermacher. Weight distribution: [Apache 2.0](site/assets/MODEL-LICENSE); the [distribution notice](site/assets/MODEL-NOTICE) identifies the original revisions, technical report and packaging changes. The Hub release includes only model bundles, index and documentation. The browser backend is [wllama](https://github.com/ngxson/wllama), built on llama.cpp; see the separate [wllama](site/assets/WLLAMA-LICENSE) and [llama.cpp](site/assets/LLAMA-CPP-LICENSE) MIT notices. The quarry’s handwriting font, Nothing You Could Do, has its own [SIL Open Font License](site/assets/OFL-Nothing-You-Could-Do.txt). There is no prerecorded answer.

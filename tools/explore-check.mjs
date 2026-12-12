@@ -49,7 +49,7 @@ async function visit(context, mask, first, next, mobile) {
     assert.equal(await page.isVisible('#proposal'), false, await page.textContent('#status'));
     if (answer) assert.equal(await page.textContent('#title'), answer);
   };
-  await page.goto(base.href);
+  await page.goto(new URL('classic.html', base).href);
   if (mobile) assert(await page.evaluate(() => matchMedia('(pointer: coarse)').matches));
   await page.fill('#question', first[0]);
   assert((await page.innerText('#hint')).includes(mb(bytes)));
@@ -61,6 +61,12 @@ async function visit(context, mask, first, next, mobile) {
   console.log(`${mask}: ${first[0]} → ${first[1]}, exactly ${bytes} weight bytes`);
   assert(await page.isVisible('#question'));
   assert(!await page.isVisible('#pack'));
+  await page.locator('#place').filter({ hasText: 'Vault' }).waitFor();
+  await click('#map-open');
+  await click('#overhead');
+  await page.waitForFunction((answer) => document.getElementById('echo').textContent === answer, first[1]);
+  await click('#chart .close');
+  assert.equal(await page.innerText('#title'), first[1]);
   await click('#routes-open');
   assert.equal(await page.innerText(`#paths [value="${mask}"] small`), 'Ready');
   const extra = mobile ? '69.9 MB' : '59.1 MB';
@@ -96,8 +102,12 @@ async function visit(context, mask, first, next, mobile) {
     assert.equal(await page.textContent('#line'), 'What is half the number 26?');
     assert.equal(await page.inputValue('#pack'), 'a36');
     await run('#remove', '10');
+    assert.equal(await page.textContent('#comparison span'), '13');
+    assert.equal(await page.textContent('#using'), 'Without a36');
     assert.match(await page.textContent('#contrast'), /token 2: "3" \(#18\) → "0" \(#15\)/);
     await run('#restore', '13');
+    assert.equal(await page.textContent('#comparison span'), '10');
+    assert.equal(await page.textContent('#using'), 'Restored a36');
     assert.match(await page.textContent('#contrast'), /Same output, token for token/);
     await run('#cross', '12');
     assert.equal(await page.textContent('#line'), 'What is half the number 12?');

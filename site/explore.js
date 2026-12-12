@@ -1,46 +1,4 @@
-const $ = (id) => document.getElementById(id),
-  mb = (n) => `${(n / 1e6).toFixed(1)} MB`,
-  network = (id) => /^[afd]/.test(id);
-
-// Only expand unambiguous shorthand. Show the exact wording; never evaluate it.
-function expand(text) {
-  const pair = /^(?:what is )?(\d+)\s*([+×x*−-])\s*(\d+)[?=]?$/i.exec(text);
-  if (!pair) return text;
-  const [, a, op, b] = pair;
-  if (op === '+') return b === '0' ? `Add zero to ${a}. What do you get?` : `Calculate the sum of ${a} and ${b}.`;
-  if ('-−'.includes(op)) return `Subtract ${b} from ${a}.`;
-  return b === '1' ? `What is the product of ${a} and one?` : `Calculate ${a} multiplied by ${b}.`;
-}
-
-// A signpost, not a classifier trained on answers. Unknown wording has no preferred small mask.
-const signs = [
-  ['SEQ', /sequence|by twos?|comes next/], ['DIST', /distance|far apart/],
-  ['RANGE2', /inclusive|through|integers? (?:are there )?(?:from|between)/],
-  ['DIGITS2', /digits?/], ['MEMBER', /\b(odd|even)\b/],
-  ['ENTRIES', /entries|items/], ['NUMBERS', /numbers .*list/],
-  ['NEXT', /precedes?|follows?|right (after|before)|next integer|previous integer/],
-  ['LG5', /least|greatest|smallest|largest/], ['SLf', /smaller|larger/],
-  ['HD2', /half|double|twice/], ['ZERO', /add zero|plus zero/], ['ONE', /product .* and one|times one/],
-  ['DIV', /quotient|divid|÷|\d\s*\//], ['MUL2', /multipl|times|product|[×*]|\d\s*x\s*\d/],
-  ['ADD', /\badd|sum|plus|\+/], ['SUB2', /subtract|minus|difference|\d\s*[-−]/],
-];
-const suggest = (text) => signs.find(([, pattern]) => pattern.test(text.toLowerCase()))?.[0];
-
-const examples = {
-  MUL2: 'Calculate 6 multiplied by 7.', SLf: 'Which value is smaller: 7 or 15?',
-  SEQ: 'The sequence is 13, 15, 17. If it continues by twos, what comes next?',
-  ADD: 'Calculate the sum of 17 and 6.', LG5: 'Take the least of these integers: 7, 19, 12.',
-  SUB2: 'Subtract 4 from 13.', HD2: 'What is half the number 26?',
-  NUMBERS: 'Count the numbers in this list: 11, 34, 27, 3.',
-  DIGITS2: 'How many decimal digits does 742 have?', DIV: 'Find the whole-number quotient 28 ÷ 4.',
-  NEXT: 'What integer immediately follows 14?', DIST: 'Compute the distance between 7 and 15 on the number line.',
-  ZERO: 'Add zero to 9. What do you get?', ONE: 'What is the product of 8 and one?',
-  ENTRIES: 'How many entries are listed: map, nut, jar?', MEMBER: 'Find the odd member of this trio: 17, 14, 12.',
-  RANGE2: 'Count from 8 through 11, including both ends. How many integers is that?',
-};
-// A lead from a single-pack search on the multiplication route. Offer only the questions
-// and the stone, so the visitor can run both sides of the trade on their own machine.
-const halving = [examples.HD2, 'What is half the number 12?'];
+import { $, mb, network, expand, suggest, examples, halving } from './signs.js';
 
 function difference(a, b) {
   if (!a.tokens.length || !b.tokens.length) return 'Token IDs unavailable.';
@@ -65,15 +23,15 @@ function notebook(paths, revisit) {
     $('thought').value = entry.note;
     const { mask, before, omit, after, restored } = entry;
     $('observation').textContent = [
-      `${mask} · ${before.answer}`,
-      after && `Without ${omit} · ${after.answer}  ${difference(before, after)}`,
-      restored && `Restored · ${restored.answer}  ${difference(before, restored)}`,
+      `${mask}: ${before.answer}`,
+      after && `Without ${omit}: ${after.answer}  ${difference(before, after)}`,
+      restored && `Restored: ${restored.answer}  ${difference(before, restored)}`,
     ].filter(Boolean).join('\n');
   }
   function add(entry, imported = false) {
     const b = document.createElement('button');
     b.value = log.push(entry) - 1;
-    b.textContent = `${imported ? 'File · ' : ''}${entry.question}  ╱ ${entry.mask}${entry.omit ? ` − ${entry.omit}` : ''}`;
+    b.textContent = `${imported ? 'File: ' : ''}${entry.question}  ╱ ${entry.mask}${entry.omit ? ` − ${entry.omit}` : ''}`;
     b.onclick = () => display(entry);
     list.prepend(b);
     list.scrollTop = 0;
@@ -121,7 +79,7 @@ function notebook(paths, revisit) {
   return add;
 }
 
-export function explorer({ bank, routes, top, bytes, saved, openScene, caption, key, run }) {
+export function explorer({ bank, routes, top, bytes, saved, openScene, caption, key, run, clearSurvey }) {
   const all = bank.groups.flatMap((g) => g.members.map(([id]) => id)),
     shared = all.filter((id) => !network(id)),
     full = { kind: 'whole model', mask: 'FULL', on: bank.order.map(network), also: [] },
@@ -133,7 +91,7 @@ export function explorer({ bank, routes, top, bytes, saved, openScene, caption, 
     ready = () => paths.filter((r) => r.packs.every((id) => saved().has(id))),
     find = (mask) => paths.find((r) => r.mask === mask),
     question = $('question'), pack = $('pack');
-  let selected, control, attempt, replay, previousStone;
+  let selected, control, attempt, replay, previousStone, trial;
   const add = notebook(paths, (entry) => {
     question.value = entry.question;
     propose(entry.question, find(entry.mask), entry);
@@ -141,11 +99,11 @@ export function explorer({ bank, routes, top, bytes, saved, openScene, caption, 
 
   function panel(id, local = ready()) {
     $('book-open').hidden = $('explore').hidden = $('routes-open').hidden = false;
-    $('routes-open').textContent = id === 'experiment' ? 'Change route' : local.length ? `Routes · ${local.length} ready` : 'Routes';
+    $('routes-open').textContent = local.length ? `Routes (${local.length} ready)` : 'Routes';
     for (const name of ['origin', 'proposal', 'experiment']) $(name).hidden = id !== name;
-    openScene().pin(id === 'experiment' ? pack.value : undefined);
+    openScene().pin(id === 'experiment' ? pack.value : undefined, id === 'experiment' && pack.disabled);
     if (id === 'origin') {
-      question.placeholder = control ? 'Ask another question…' : 'Write a math question…';
+      question.placeholder = control ? 'Ask again' : 'Ask into the dark.';
       hint();
     }
     for (const box of document.querySelectorAll('.entry, .leaf, .action')) box.scrollTop = 0;
@@ -154,19 +112,20 @@ export function explorer({ bank, routes, top, bytes, saved, openScene, caption, 
     const draft = question.value.trim(), r = draft && find(suggest(expand(draft)));
     $('test').hidden = !control || !!draft;
     $('retry').hidden = !control || !!draft || !selected.retry || pack.disabled;
-    openScene().walk(paths, paths.indexOf(r), 0);
+    $('example').hidden = !!draft || !!control;
+    openScene().walk(paths, paths.indexOf(r));
     if (r) {
       const extra = cost(r);
-      $('hint').textContent = `${r.title} · ${extra ? `${mb(extra)} ${saved().size ? 'more' : 'to download'}` : 'No download'}`;
+      $('hint').textContent = `${r.title}: ${extra ? `${mb(extra)} ${saved().size ? 'more' : 'to download'}` : 'No download'}`;
     } else if (draft || !control) $('hint').textContent = '';
     else if (!$('retry').hidden) $('hint').textContent = `${selected.route.title} only`;
-    else $('hint').textContent = pack.disabled ? `${selected.route.title} without ${pack.value}` : `Route: ${selected.route.title}`;
+    else $('hint').textContent = pack.disabled ? `${selected.route.title} without ${pack.value}` : `${selected.route.title} ready here`;
   }
   function home() {
     control = attempt = replay = null;
     $('answer').hidden = true;
     panel('origin');
-    caption('', 'Ask into the dark.', '');
+    caption('', '', '');
     key('', 'On the map, pale stones are saved here.');
   }
 
@@ -194,17 +153,18 @@ export function explorer({ bank, routes, top, bytes, saved, openScene, caption, 
   $('routes-open').onclick = () => browse($('origin').hidden ? selected.q : expand(question.value.trim()));
 
   function propose(q, route, repeat, error = '') {
+    clearSurvey();
     const match = find(suggest(q)), local = ready();
     const r = route ?? match ?? local[0] ?? find('FULL');
     const extra = cost(r), reused = bytes(r.packs) - extra;
     const nearby = local.find((p) => p.also.some(([kind]) => kind === r.kind)) ?? local[0];
+    if (trial?.question !== q || trial.retry !== r) trial = null;
     selected = { q, route: r, stage: top };
     replay = repeat;
     control = attempt = null;
     $('status').textContent = error;
     $('answer').hidden = true;
     panel('proposal', local);
-    openScene().read();
     openScene().walk(paths, paths.indexOf(r));
     caption('', r.title, q);
     key('', 'Brighter marks show this route on the map.');
@@ -212,15 +172,17 @@ export function explorer({ bank, routes, top, bytes, saved, openScene, caption, 
     $('quote').textContent = repeat?.omit && !extra ? `Run the control before lifting ${repeat.omit}.` :
       !match && !route ? 'No topic matched your wording.' : match !== r && r.own ? 'Different topic. Results may vary.' :
       reused ? `${mb(reused)} reused` : '';
-    $('storage').textContent = extra ? '670 MB temp space · Up to 19 MB setup\nText stays local. Downloads may reveal the topic.' : '';
+    $('storage').textContent = extra ? '670 MB temporary space, up to 19 MB setup.\nText stays local. Downloads may reveal the topic.' : '';
     $('near').hidden = !extra || !nearby;
+    if (nearby) $('near').firstElementChild.textContent = nearby.title;
+    $('title').dataset.toll = extra ? `+${mb(extra)}` : 'Ready here';
     $('near').onclick = () => askSaved(q, nearby, r);
     $('title').focus({ preventScroll: true });
   }
   function askSaved(q, route, retry) {
     replay = null;
     selected = { q, route, stage: top, retry };
-    if (retry) $('retry').textContent = `Try ${retry.title}`;
+    if (retry) $('retry').textContent = `Add ${retry.title} for ${mb(cost(retry))}`;
     openScene().walk([], -1);
     run(selected);
   }
@@ -229,6 +191,7 @@ export function explorer({ bank, routes, top, bytes, saved, openScene, caption, 
     propose(selected.q, selected.retry);
   };
   question.oninput = hint;
+  $('example').onclick = () => { question.value = '1 + 1'; $('search').requestSubmit(); };
   $('search').onsubmit = (event) => {
     event.preventDefault();
     const q = expand(question.value.trim());
@@ -248,7 +211,13 @@ export function explorer({ bank, routes, top, bytes, saved, openScene, caption, 
     question.focus({ preventScroll: true });
   };
   $('test').onclick = () => { panel('experiment'); pack.focus(); };
-  pack.onchange = () => openScene().pin(pack.value);
+  pack.onchange = () => {
+    openScene().pin(pack.value);
+    $('remove').textContent = `Lift ${pack.value} & rerun`;
+    $('contrast').textContent = 'Run the same question without this stone.';
+    $('comparison').hidden = true;
+    $('using').textContent = selected.route.title;
+  };
   $('accept').onclick = () => run(selected);
   $('remove').onclick = () => run({ ...selected, omit: pack.value });
   $('restore').onclick = () => run({ ...selected, restore: true });
@@ -271,12 +240,29 @@ export function explorer({ bank, routes, top, bytes, saved, openScene, caption, 
     } else {
       control = result;
       add({ ...entry, before: control });
-      pack.replaceChildren(...r.network.map((id) => new Option(`${id} · ${{ a: 'attention', d: 'shared', f: 'channels' }[id[0]]}`, id)));
-      const prefer = replay?.omit ?? (pair ? 'a36' : previousStone);
+      pack.replaceChildren(...r.network.map((id) => new Option(`${id}  ${{ a: 'attention', d: 'shared', f: 'channels' }[id[0]]}`, id)));
+      const prefer = replay?.omit ?? (pair ? 'a36' : previousStone ?? 'a36');
       if (r.network.includes(prefer)) pack.value = prefer;
     }
+    const compare = (answer, label, using) => {
+      const other = $('comparison');
+      other.hidden = false;
+      other.firstElementChild.textContent = answer;
+      other.lastElementChild.textContent = label;
+      $('using').textContent = using;
+    };
+    $('using').textContent = q.retry ? `${r.title} only` : r.title;
+    if (q.retry) trial = { question: q.q, retry: q.retry, answer: result.answer, title: r.title };
+    else if (q.omit) compare(control.answer, `With ${q.omit}`, `Without ${q.omit}`);
+    else if (q.restore) compare(attempt.after.answer, `Without ${attempt.omit}`, `Restored ${attempt.omit}`);
+    else {
+      if (trial?.question === q.q && trial.retry === r) compare(trial.answer, trial.title, r.title);
+      trial = null;
+    }
+    $('remove').textContent = `Lift ${pack.value} & rerun`;
+    $('restore').textContent = `Restore ${pack.value} & rerun`;
     const target = q.omit ? (replay?.omit === q.omit && replay.after) : replay?.before;
-    $('contrast').textContent = q.omit ? `With ${q.omit}: ${control.answer}. ${difference(control, result)}` :
+    $('contrast').textContent = q.omit ? difference(control, result) :
       q.restore ? `Restored ${attempt.omit}. ${difference(control, result)}` :
       replay?.omit ? `Lift ${replay.omit} to repeat the experiment.` :
       pair ? 'Try lifting a36 on both halving questions.' :
@@ -286,7 +272,7 @@ export function explorer({ bank, routes, top, bytes, saved, openScene, caption, 
     $('remove').hidden = pack.disabled = !!q.omit;
     panel(q.omit || q.restore || replay || pair ? 'experiment' : 'origin');
     key('', 'White marks the rows read here.');
-    const other = pair ? halving.find((text) => text !== q.q) :
+    const other = pair ? halving.find((text) => text !== q.q) : r.mask === 'MUL2' ? halving[0] :
       r.also.map(([kind]) => examples[paths.find((p) => p.kind === kind)?.mask]).find((text) => text && text !== q.q);
     $('cross').hidden = !other || !!q.omit;
     if (other) {
@@ -297,6 +283,6 @@ export function explorer({ bank, routes, top, bytes, saved, openScene, caption, 
   return {
     home, finish,
     canLift: (id) => !!control && !pack.disabled && selected.route.network.includes(id),
-    select(id) { pack.value = id; $('test').onclick(); },
+    select(id) { pack.value = id; pack.onchange(); $('test').onclick(); },
   };
 }

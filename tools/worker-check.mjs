@@ -48,6 +48,26 @@ try {
     });
   }
 
+  // Simulate a frame longer than the lock deadline. An idle file must still
+  // reach the worker's price check, but a held file must not reach assembly.
+  const [free, held] = await page.evaluate(async (options) => {
+    const { openSlice, recoverIdleImage } = await import('./inference.js');
+    const open = () => openSlice(options, new AbortController().signal, () => {}, () => {}).catch((e) => e.message);
+    const timeout = AbortSignal.timeout;
+    try {
+      AbortSignal.timeout = () => AbortSignal.abort(new DOMException('Expired', 'TimeoutError'));
+      const free = await open();
+      let held;
+      await recoverIdleImage(async () => { held = await open(); });
+      return [free, held];
+    } finally {
+      AbortSignal.timeout = timeout;
+    }
+  }, { groups: [split], wanted: [first], consent: [], cacheName, size });
+  assert.match(free, /evicted/);
+  assert.match(held, /another tab/);
+  assert.deepEqual(requests, []);
+
   // A stale price, an ignored range and same-length corruption must all fail closed.
   assert.match((await run([first], [])).error, /evicted/);
   assert.deepEqual(requests, []);

@@ -10,6 +10,9 @@ on:
     paths:
       - site/**
       - tools/prepare.py
+      - tools/instrument.py
+      - tools/meter.js
+      - recipe/cohorts.i32.gz
       - .github/workflows/pages.yml
 
 permissions:

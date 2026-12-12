@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="robots" content="noindex" />
+    <title>The byte quarry · Violetto by Degrees</title>
+    <link rel="icon" href="data:," />
+    <link rel="preload" href="./assets/NothingYouCouldDo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="modulepreload" href="./quarry.js" />
+    <link rel="modulepreload" href="./volume.js" />
+    <link rel="modulepreload" href="./terrain.js" />
+    <link rel="modulepreload" href="./etch.js" />
+    <link rel="modulepreload" href="./inference.js" />
+    <link rel="modulepreload" href="./explore.js" />
+    <link rel="modulepreload" href="./signs.js" />
+    <link rel="preload" href="./bank/index.json" as="fetch" crossorigin />
+    <link rel="preload" href="./questions.json" as="fetch" crossorigin />
+    <link rel="preload" href="./routes.json" as="fetch" crossorigin />
+    <link rel="stylesheet" href="./quarry.css" />
+  </head>
+  <body>
+    <canvas id="field" aria-hidden="true"></canvas>
+    <svg id="fork" aria-hidden="true" hidden><polyline/><circle r="3"/><polyline/><circle r="3"/></svg>
+    <svg id="leader" aria-hidden="true" hidden><polyline pathLength="1" /><circle r="3" /></svg>
+    <div id="tag" hidden><span></span><small></small></div>
+    <header>
+      <div class="signature"><span>Violetto</span><small>by degrees</small></div>
+      <figure class="plan">
+        <button id="map-open" aria-label="Open quarry map" aria-controls="chart"><canvas id="map" aria-hidden="true"></canvas></button>
+        <figcaption><span id="place">Cleft</span><span id="count">0 stones</span></figcaption>
+      </figure>
+    </header>
+    <main>
+      <section class="leaf" aria-label="Ask Violetto">
+        <div class="entry">
+          <p class="folio" id="folio"></p>
+          <div id="result">
+            <div id="comparison" hidden><span></span><small></small></div>
+            <div><h1 id="title" tabindex="-1" aria-live="polite"></h1><small id="using"></small></div>
+          </div>
+          <p id="line"></p>
+          <p id="status" class="label" role="status"></p>
+          <p class="label key">
+            <span id="legend"></span>
+            <button id="survey" type="button" hidden>Replay the recording</button>
+          </p>
+          <p id="render-note" class="label" hidden>
+            3D is unavailable. <span id="map-key"></span>
+          </p>
+        </div>
+        <div class="action">
+          <div id="answer" aria-live="polite" hidden></div>
+          <div id="explore" hidden>
+            <div id="origin">
+              <form id="search">
+                <input type="text" id="question" aria-label="Your math question" placeholder="Ask into the dark." maxlength="500" enterkeyhint="go" autocomplete="off" />
+                <button class="accent">Ask</button>
+              </form>
+              <div class="under">
+                <span id="hint" class="label" role="status"></span>
+                <button id="example">Try 1 + 1</button>
+                <button id="retry" hidden></button>
+                <button id="test" hidden>Experiment</button>
+              </div>
+            </div>
+            <div id="proposal" hidden>
+              <div class="rail">
+                <button id="edit" class="minor">Edit</button>
+                <button id="accept" class="accent"></button>
+              </div>
+              <div class="under">
+                <span id="quote" class="label"></span>
+                <button id="near" hidden><span></span><small>Try without downloading</small></button>
+              </div>
+              <p class="label" id="storage"></p>
+            </div>
+            <div id="experiment" hidden>
+              <div class="rail">
+                <select id="pack" aria-label="Choose a stone to remove"></select>
+                <button id="remove" class="accent">Lift &amp; rerun</button>
+                <button id="restore" class="accent" hidden>Restore &amp; rerun</button>
+              </div>
+              <p class="label" id="contrast"></p>
+              <button id="cross" hidden></button>
+            </div>
+          </div>
+          <div id="progress" hidden>
+            <span id="phase" role="status"></span>
+            <span id="amount" class="label"></span>
+          </div>
+          <p class="label" id="instruction"></p>
+          <div id="choices"></div>
+          <form id="free" hidden>
+            <label class="sr" for="prompt">Your question for Violetto</label>
+            <textarea
+              id="prompt"
+              rows="1"
+              maxlength="1500"
+              required
+              placeholder="Write your question…"
+            ></textarea
+            ><button class="action-link">Ask Violetto</button>
+          </form>
+          <div class="ways">
+            <button id="shelf-open" class="minor action-link" hidden>Ask from the saved questions</button>
+            <button id="route-open" class="minor action-link" hidden><span>Walk the </span>routes</button>
+          </div>
+          <nav id="route" hidden>
+            <button class="action-link" data-walk="-1">‹ Previous route</button>
+            <button class="action-link" data-walk="1">Next ›</button>
+            <button class="minor" data-walk="0">Back to the questions</button>
+          </nav>
+          <button id="pause" class="minor" hidden>Pause download</button>
+        </div>
+      </section>
+      <footer>
+        <span id="held">0 MB here</span>
+        <button id="routes-open" hidden>Routes</button>
+        <button id="again">Ask again</button>
+        <button id="replay" hidden>Replay answer</button>
+        <button id="menu-open">Menu</button>
+      </footer>
+      <section id="stone" aria-label="The chosen stone" hidden>
+        <div>
+          <p class="folio" id="stone-kind"></p>
+          <h2 id="stone-name" tabindex="-1" aria-live="polite"></h2>
+          <p id="stone-says"></p>
+        </div>
+        <dl id="stone-facts"></dl>
+        <nav>
+          <button class="action-link" data-step="-1">‹ Previous in the file</button>
+          <button class="action-link" data-step="1">Next ›</button>
+          <button class="accent" id="lift" hidden>Test this stone</button>
+          <button class="minor" data-step="0">Back to the question</button>
+        </nav>
+      </section>
+      <noscript>Turn on JavaScript to download weights and run Violetto here.</noscript>
+    </main>
+    <dialog id="chart" aria-labelledby="chart-title">
+      <form method="dialog"><button class="close" aria-label="Close map">×</button></form>
+      <h2 id="chart-title">The quarry</h2>
+      <canvas id="atlas" aria-label="All 1,943 stones from above"></canvas>
+      <p class="label">The dot is you. The cone is your view. Pale stones are saved here. Ripples show activity. Tap a stone to inspect it.</p>
+      <div class="ways"><button id="overhead" class="accent" hidden>Replay from above</button><span id="echo"></span></div>
+      <nav>
+        <button data-place="0">Cleft<small>Vocabulary</small></button>
+        <button data-place="1">Vault<small>Shared stones</small></button>
+        <button data-place="2">Ridge<small>Beyond the vault</small></button>
+      </nav>
+      <button id="inspect" class="action-link" aria-controls="stone" hidden>Inspect in file order</button>
+    </dialog>
+    <dialog id="menu" aria-label="Menu">
+      <form method="dialog"><button class="close" aria-label="Close menu">×</button></form>
+      <h2>Violetto</h2>
+      <button id="book-open" hidden>My notebook</button>
+      <button id="mode" hidden>Guided degrees</button>
+      <button id="notes-open">Field notes</button>
+    </dialog>
+    <dialog id="routes" aria-labelledby="routes-title">
+      <form method="dialog"><button class="close" aria-label="Close routes">×</button></form>
+      <h2 id="routes-title">Routes</h2>
+      <p id="route-key" class="label"></p>
+      <div id="paths"></div>
+    </dialog>
+    <dialog id="book" aria-labelledby="book-title">
+      <form method="dialog"><button class="close" aria-label="Close notebook">×</button></form>
+      <p class="folio">On this device ╱ this tab only</p>
+      <h2 id="book-title">My notebook</h2>
+      <p class="label">Choose a run to revisit the question, route and stone. Nothing runs until you approve.</p>
+      <div id="runs"></div>
+      <div id="page" hidden>
+        <p id="observation"></p>
+        <label for="thought" class="folio">What did you notice?</label>
+        <textarea id="thought" maxlength="4000" rows="3" placeholder="An idea, a counterexample, a mystery…"></textarea>
+        <div class="ways">
+          <button id="revisit" class="accent">Review &amp; repeat</button>
+          <button id="write-note" class="minor">Export this note</button>
+        </div>
+        <p class="label">The file includes this question, the outputs and your note. Share it only if you choose.</p>
+      </div>
+      <button id="read-note" class="action-link">Open a note from a file</button>
+      <input id="note-file" type="file" accept=".json,application/json" hidden />
+      <p id="note-message" class="label" role="status"></p>
+    </dialog>
+    <dialog id="notes" aria-labelledby="notes-title">
+      <form method="dialog"><button class="close" aria-label="Close notes">×</button></form>
+      <p class="folio">Field notes ╱ the byte quarry</p>
+      <h2 id="notes-title">What the stone measures</h2>
+      <p class="label">Last run on this device<br /><span id="diagnostic">No run recorded yet.</span></p>
+      <p>
+        One stone is one compressed weight pack. At rest, a stone twice the volume holds twice the
+        bytes. There are 1,943 in the full quarry.
+      </p>
+      <p>
+        The Cleft holds the vocabulary. Your first route leads to the Vault, where many routes
+        share the same stones. Change routes or open Experiment to reach the Ridge. Open the
+        map to visit any of the three without downloading. Drag to look around.
+      </p>
+      <p>
+        Dim stones brighten when their bytes pass size and SHA-256 checks and are saved here.
+        The stairs track your crossing as those bytes arrive. Steps, platforms and trim add no
+        weights. The height of a stone says nothing about its importance.
+      </p>
+      <p>
+        Walk the routes gives a heavier edge to one set of the network’s packs that answered a kind of
+        question with every other pack of the network absent. It is a route that works, not the
+        only one: a second search for the same kind agrees on about half of the megabytes. It is
+        a working hypothesis. Explore freely runs the selected route, including the core and all
+        vocabulary and value pages. These shared packs keep their ordinary ink. In Guided degrees,
+        questions use their original degree instead. Next and previous change the route you see
+        without changing the weights a guided question uses.
+      </p>
+      <p>
+        The five slabs in the Cleft share one row address for each token. Rows arrive in pages
+        of 256. Hairlines mark the last 64 token positions. The brightest marks the newest token.
+        Each token read also opens one small stone, its page of value-embedding rows, if present.
+        These marks show addresses. Long-form free input marks only your question’s rows.
+      </p>
+      <p>
+        Tap a stone or the map to see what a stone holds. Its family stays lit while the rest stand back: one
+        layer’s feed-forward packs, every attention pack, the vocabulary slabs or the
+        value-embedding pages. The map marks the same family and rings the stone. Previous and
+        next follow the model file’s order, not the ground.
+      </p>
+      <p>
+        The map in the corner is the same quarry from straight above, with the far end on the
+        right. The dot is you. The cone is your view. White marks show the vocabulary and value
+        pages read. The ring locates the stone you’re inspecting or testing.
+      </p>
+      <p>
+        In Explore, ripples on walls and map come from the run on this device. Brighter lines
+        mean stronger attention output relative to the other layers, or a larger share of a
+        layer’s squared feed-forward activation. Replay answer slows the visible tokens down.
+        The line back to the answer follows one active face in view. Neither brightness nor the
+        line tells you which stone made the difference. Try lifting one.
+      </p>
+      <p>
+        Guided degrees replay a separate recording only when the local prompt and answer match
+        through the stop token. These recordings measure feed-forward activity only. The rim
+        marks packs introduced at the question’s degree.
+      </p>
+      <p>
+        Violetto generates each answer here. Each degree keeps every pack of the one before and
+        adds the packs a few more tested questions need. The first degree answers one. A question
+        is asked with the weights of the degree that introduced it, even when more are here:
+        added weights can change an answer.
+      </p>
+      <p>
+        The tested questions come in kinds, such as sums or the least of three numbers. A kind is
+        mostly here from the first degree that answers more than half of its listed questions,
+        and a degree is described by the kinds it brings that far. Where every answer of a kind
+        listed so far is the same word, the list says so: writing that word needs no reading.
+      </p>
+      <p>
+        The full bank is 581.9 MB, plus the runtime. Allow another 670 MB of site storage for a
+        temporary model file. Even the first degree needs substantial memory. Keep Violetto open
+        in one tab. You can pause; completed downloads normally survive a reload.
+      </p>
+      <p>
+        Words and operators suggest a route. Routes shows what’s ready and the extra download for each
+        topic. Ready means the weights are saved, not that an answer will be right. In Experiment,
+        the first score counts questions used to find the route. The second counts new examples
+        in two wordings each. Both came from native runs outside the browser.
+      </p>
+      <p>
+        Lift a network stone to run the same prompt with its weights zeroed. Restore it to test
+        the original route again. An unchanged answer doesn’t prove the stone is unnecessary elsewhere.
+      </p>
+      <p>
+        Your notebook disappears on reload unless you export a note. The last step and outcome stay on this device.
+        Downloads can reveal a topic to the weight host. The site can identify guided questions from their recording
+        requests. Free exploration sends neither questions nor answers and requests no recordings.
+      </p>
+      <p class="credits">
+        <a href="./">Walk the layers</a> ╱
+        <a href="https://sadas.at/writing/violetto-runs-on-core-ml/">Daniel’s notebook</a> ╱
+        <a href="https://paradigma.inc/blog/limite-1b-violetto/">Violetto by Paradigma</a> ╱
+        <a href="./assets/MODEL-LICENSE">Model license</a>
+      </p>
+    </dialog>
+    <dialog id="shelf" aria-labelledby="shelf-title">
+      <form method="dialog">
+        <button class="close" aria-label="Close saved questions">×</button>
+      </form>
+      <p class="folio">On this device ╱ no new weights</p>
+      <h2 id="shelf-title">Ask from here.</h2>
+      <div id="saved-choices"></div>
+    </dialog>
+    <script type="module" src="./quarry.js"></script>
+  </body>
+</html>

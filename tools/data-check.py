@@ -97,7 +97,7 @@ def check():
         if not texts[q['id']] or hashlib.sha256(body.encode()).hexdigest() != q['digest']: raise ValueError('Digest does not match the reference: '+q['id'])
 
     # The visitor decides from these numbers; the page states them in prose.
-    notes = ' '.join((SITE/'index.html').read_text().split())
+    notes = ' '.join((SITE/'classic.html').read_text().split())
     total = sum(group['size'] for group in bank['groups'])
     for claim in (f'There are {len(bank["order"]):,} in the full quarry', f'The full bank is {total/1e6:.1f} MB',
                   f'Allow another {bank["size"]/1e6:.0f} MB of site storage',

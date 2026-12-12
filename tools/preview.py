@@ -14,33 +14,34 @@ from time import perf_counter
 from urllib.parse import urlsplit
 
 SITE = Path(__file__).resolve().parents[1] / 'site'
-CATALOG = ('bank/index.json', 'questions.json', 'routes.json')
 ART = {
     'assets/NothingYouCouldDo.woff2': 'font/woff2',
 }
 FONT_LICENSE = 'assets/OFL-Nothing-You-Could-Do.txt'
-INPUTS = ('index.html', 'quarry.css', 'quarry.js', 'volume.js', 'inference.js', 'explore.js',
-          FONT_LICENSE, *CATALOG, *ART)
+INPUTS = ('index.html', 'classic.html', 'quarry.css', 'section.css', 'bank/index.json', 'routes.json',
+          'questions.json', 'cuts.json', FONT_LICENSE, *ART)
 
 
-@lru_cache(maxsize=1)
-def quarry_page(versions):
+@lru_cache(maxsize=2)
+def quarry_page(classic, versions):
+    entry = 'quarry' if classic else 'section'
+    files = ('bank/index.json', 'questions.json', 'routes.json') if classic else ('bank/index.json', 'routes.json', 'cuts.json')
     js = subprocess.check_output(
-        ['bun', 'build', 'quarry.js', '--minify', '--target=browser', '--external', './runtime/*'],
+        ['bun', 'build', f'{entry}.js', '--minify', '--target=browser', '--external', './runtime/*'],
         cwd=SITE, text=True,
     )
-    html = (SITE / 'index.html').read_text()
+    html = (SITE / ('classic.html' if classic else 'index.html')).read_text()
     # The static entry preloads its font, modules and catalogs; this document already contains them.
     html = re.sub(r'\s*<link rel="(?:module)?preload"[^>]*>', '', html)
-    css = f'/* {(SITE / FONT_LICENSE).read_text()} */\n' + (SITE / 'quarry.css').read_text()
+    css = f'/* {(SITE / FONT_LICENSE).read_text()} */\n' + (SITE / f'{entry}.css').read_text()
     for path, mime in ART.items():
         data = base64.b64encode((SITE / path).read_bytes()).decode('ascii')
         css = css.replace('./' + path, f'data:{mime};base64,{data}')
-    html = html.replace('<link rel="stylesheet" href="./quarry.css" />', f'<style>{css}</style>')
-    catalog = json.dumps([json.loads((SITE / p).read_text()) for p in CATALOG], separators=(',', ':'))
+    html = html.replace(f'<link rel="stylesheet" href="./{entry}.css" />', f'<style>{css}</style>')
+    catalog = json.dumps([json.loads((SITE / p).read_text()) for p in files], separators=(',', ':'))
     catalog = catalog.replace('<', r'\u003c')  # JSON is data, even inside an HTML script element.
     js = re.sub(r'</script', r'<\\/script', js, flags=re.I)
-    html = html.replace('<script type="module" src="./quarry.js"></script>',
+    html = html.replace(f'<script type="module" src="./{entry}.js"></script>',
                         f'<script id="quarry-catalog" type="application/json">{catalog}</script>'
                         f'<script type="module">{js}</script>')
     page = html.encode()
@@ -49,12 +50,14 @@ def quarry_page(versions):
 
 class Preview(SimpleHTTPRequestHandler):
     def send_head(self):
-        if urlsplit(self.path).path not in ('/', '/index.html', '/quarry.html'):
+        path = urlsplit(self.path).path
+        if path not in ('/', '/index.html', '/quarry.html', '/classic.html'):
             return super().send_head()
         # Rebuild on source edits, not on every navigation. No output goes into site/.
         start = perf_counter()
         try:
-            page, compressed, etag = quarry_page(tuple((SITE / p).stat().st_mtime_ns for p in INPUTS))
+            sources = [*map(SITE.joinpath, INPUTS), *sorted(SITE.glob('*.js'))]
+            page, compressed, etag = quarry_page(path == '/classic.html', tuple(p.stat().st_mtime_ns for p in sources))
         except (OSError, subprocess.CalledProcessError) as e:
             self.log_error('Quarry preview: %s', e)
             self.send_error(500, 'Could not build the quarry preview; see the server log.')

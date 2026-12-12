@@ -1,0 +1,789 @@
+@font-face {
+  font-family: Notebook;
+  src: url(./assets/NothingYouCouldDo.woff2);
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --edge: clamp(18px, 4.5vw, 82px);
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --hand: Notebook, cursive;
+  --read: Georgia, 'Times New Roman', serif;
+  font: 17px/1.42 var(--read);
+  background: black;
+  color: #eee;
+  font-variant-emoji: text;
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: #fff2;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+input,
+a {
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+button,
+a {
+  touch-action: manipulation;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: #888;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 1px solid white;
+  outline-offset: 4px;
+}
+@media (hover: hover) {
+  button:hover,
+  a:hover {
+    color: white;
+    text-decoration-color: white;
+  }
+}
+button:active {
+  opacity: 0.7;
+}
+::selection {
+  background: #eee;
+  color: #000;
+}
+header,
+footer,
+.row,
+#ask,
+#actions,
+#chart span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header,
+footer {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  text-shadow: 0 1px 5px black;
+}
+header {
+  align-items: start;
+  top: max(env(safe-area-inset-top), 18px);
+}
+header button {
+  text-decoration: none;
+  text-shadow:
+    0 1px 5px black,
+    0 1px 13px black;
+  line-height: 1.3;
+}
+#about {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+#about span {
+  font: clamp(29px, 3.55vw, 44px) / 1.15 var(--hand);
+}
+#about small {
+  font: 10px var(--mono);
+  color: #bbb;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+#chart {
+  width: min(43vw, clamp(132px, 26svh, 215px));
+}
+#chart span {
+  margin-top: 4px;
+  font-size: 15px;
+  gap: 5px;
+}
+#chart small,
+small,
+#fallback,
+#detail,
+#help,
+#caption,
+#close,
+footer,
+dialog p {
+  font: 12px/1.45 var(--mono);
+  color: #bbb;
+}
+#chart small {
+  font-size: 11px;
+}
+#place {
+  font-style: normal;
+}
+#map {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2.3;
+  background: #000b;
+  outline: 1px solid #444;
+  box-shadow: 0 8px 32px 10px #0009;
+}
+#chart:hover #map {
+  outline-color: #aaa;
+}
+#field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  z-index: -2;
+}
+#fallback {
+  position: absolute;
+  top: 22%;
+  text-align: center;
+  width: 100%;
+}
+body::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(#0006, transparent 23%, transparent 62%, #0006 80%, #000 100%);
+}
+.pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  text-decoration: none;
+  text-align: center;
+  font: clamp(18px, 2.5svh, 24px) / 1.3 var(--read);
+  text-shadow:
+    0 0 4px #000,
+    0 0 10px #000,
+    0 0 18px #000;
+  color: #eee;
+  white-space: nowrap;
+  min-width: 112px;
+  letter-spacing: 0.01em;
+  max-width: 46vw;
+}
+.pin span {
+  display: block;
+  padding: 10px 8px;
+  background: radial-gradient(ellipse, #0009, transparent 72%);
+}
+.pin svg {
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px black);
+}
+.pin svg path,
+.pin circle {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1;
+  stroke-opacity: 0.61;
+}
+.pin circle {
+  fill: #0008;
+  stroke-opacity: 1;
+}
+.pin.mark circle,
+.pin:hover circle {
+  fill: white;
+}
+.pin.mark path,
+.pin:hover path {
+  stroke-opacity: 1;
+}
+.pin.mark span,
+.pin:hover span {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.pin:not(.mark):has(~ .mark),
+.mark ~ .pin {
+  color: #bbb;
+}
+#nameplate {
+  font: 28px var(--hand);
+}
+main {
+  position: absolute;
+  bottom: calc(61px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(510px, 100% - 2 * var(--edge));
+  text-align: center;
+  text-shadow:
+    0 2px 5px #000,
+    0 0 12px #000,
+    0 0 24px #000;
+  max-height: 49dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+main::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse closest-side, #0005, transparent);
+  z-index: -1;
+}
+p,
+h1,
+h2 {
+  margin: 0;
+  font-weight: 400;
+}
+h1,
+h2 {
+  font: clamp(30px, 4.9svh, 43px) / 1.28 var(--hand);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 32px;
+  text-align: left;
+}
+#help:empty,
+#caption:empty,
+#detail:empty,
+#actions:empty,
+#title:empty {
+  display: none;
+}
+#detail,
+#help,
+#caption {
+  margin: 6px 0;
+  text-wrap: balance;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#help {
+  min-height: 23px;
+  color: #bbb;
+}
+#caption {
+  color: #ddd;
+}
+#actions {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  line-height: 1.2;
+  margin: 3px auto;
+}
+#actions button {
+  font-size: 19px;
+}
+#actions .quiet {
+  font: 12px var(--mono);
+  color: #bbb;
+}
+#ask {
+  border-bottom: 1px solid #888;
+  gap: 16px;
+  padding-bottom: 4px;
+  margin: 0 auto 12px;
+  width: min(100%, 410px);
+}
+#ask input {
+  min-width: 0;
+  flex: 1;
+  outline: none;
+  font: 24px/1.35 var(--hand);
+}
+#ask button {
+  font-size: 22px;
+  text-decoration: none;
+}
+#ask input::placeholder {
+  font: italic clamp(21px, 6vw, 28px) / 1.4 var(--read);
+  color: #ddd;
+}
+#ask:focus-within {
+  border-color: white;
+}
+#bar {
+  height: 1px;
+  background: linear-gradient(to right, white var(--pct), #555 var(--pct));
+  margin: 12px auto 14px;
+}
+footer {
+  bottom: max(6px, env(safe-area-inset-bottom));
+  gap: 12px;
+}
+footer button {
+  min-width: 60px;
+}
+#finds {
+  text-align: left;
+}
+#guide {
+  text-align: right;
+}
+#turn {
+  color: #aaa;
+}
+body:has(dialog[open]) > :is(header, nav, main, footer, .pin, #ripple) {
+  visibility: hidden;
+}
+dialog {
+  width: min(580px, 100% - 2 * var(--edge));
+  max-width: none;
+  padding: 0;
+  border: 0;
+  color: #eee;
+  background: transparent;
+  max-height: 90dvh;
+  overflow: visible;
+  text-shadow: 0 1px 6px #000;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: appear 220ms ease-out;
+}
+@keyframes appear {
+  from { opacity: 0; }
+}
+dialog::backdrop {
+  background: radial-gradient(ellipse max(57vw, 560px) 105% at center, #000f 12%, #000e 44%, #0003 92%);
+}
+#folio {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff30 transparent;
+  margin: 0 -12px;
+  padding: 10px 12px 24px;
+  mask-image: linear-gradient(transparent, black 10px, black calc(100% - 22px), transparent);
+}
+dialog .row {
+  gap: 16px;
+  padding-bottom: 6px;
+}
+#heading {
+  font-size: clamp(29px, 5.1svh, 46px);
+  transform: rotate(-1.5deg);
+}
+#heading::after,
+#sheet button::after,
+#sheet summary::after {
+  content: '';
+  display: block;
+  background: currentColor;
+  height: 4px;
+  clip-path: polygon(0 77%, 12% 44%, 48% 20%, 81% 0, 100% 26%, 95% 48%, 76% 28%, 35% 69%, 9% 87%, 25% 76%, 4% 100%);
+}
+#close {
+  min-width: 44px;
+  justify-content: end;
+  font: italic 17px var(--read);
+}
+dialog p {
+  margin: 12px 0 18px;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+dialog button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  text-align: left;
+}
+#sheet button {
+  width: 100%;
+  text-decoration: none;
+  padding: 7px 0;
+  font: 19px/1.32 var(--read);
+}
+#sheet button::after {
+  flex: 1;
+  opacity: 0.22;
+  height: 3px;
+  transform-origin: left;
+  transition: opacity 160ms, scale 160ms;
+}
+#sheet button:nth-of-type(even)::after {
+  transform: scaleY(-1);
+}
+#sheet button:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  scale: 1 1.45;
+}
+#sheet button:is(:hover, :focus-visible) small {
+  color: white;
+}
+#sheet button small {
+  order: 1;
+  max-width: 46%;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+#atlas {
+  width: min(100%, 70dvh);
+  aspect-ratio: 1.54;
+  display: block;
+  margin: 0 auto;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.flying nav,
+.flying main,
+.flying footer {
+  visibility: hidden;
+}
+.flying header {
+  pointer-events: none;
+}
+.following #stop {
+  visibility: visible;
+  pointer-events: auto;
+}
+@media (max-width: 550px) {
+  #actions button {
+    font-size: 17px;
+  }
+  #actions .quiet,
+  #detail,
+  #help,
+  #caption,
+  footer {
+    font-size: 11px;
+  }
+  .pin {
+    font-size: 18px;
+  }
+  #chart small {
+    font-size: 10px;
+  }
+  #chart span {
+    font-size: 14px;
+  }
+  #actions {
+    column-gap: 15px;
+  }
+  header {
+    top: max(14px, env(safe-area-inset-top));
+  }
+  #chart {
+    width: 45vw;
+  }
+  main {
+    bottom: calc(52px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 560px) {
+  #map {
+    aspect-ratio: 3;
+  }
+  #chart {
+    width: 114px;
+  }
+  #chart small {
+    font-size: 9px;
+  }
+  #about span {
+    font-size: 27px;
+  }
+  header {
+    top: 9px;
+  }
+  main {
+    bottom: 42px;
+    max-height: 59dvh;
+  }
+  footer {
+    bottom: 0;
+  }
+  #actions {
+    margin: 0;
+  }
+  #help,
+  #detail,
+  #caption {
+    font-size: 10px;
+    margin: 0;
+  }
+  h1 {
+    font-size: 25px;
+  }
+  .pin {
+    font-size: 16px;
+    min-width: 80px;
+  }
+  #ask {
+    margin-bottom: 3px;
+    padding-bottom: 0;
+  }
+  #ask input {
+    font-size: 18px;
+  }
+}
+#map {
+  aspect-ratio: 1.85;
+  background: radial-gradient(ellipse, #000b, #0009);
+  outline: 0;
+  box-shadow: 0 4px 32px 6px #0008;
+}
+#chart {
+  width: min(42vw, clamp(152px, 26svh, 242px));
+}
+#chart span {
+  margin-top: 2px;
+  font-size: 14px;
+}
+#nameplate {
+  font: clamp(24px, 4svh, 35px) / 1.1 var(--hand);
+  text-align: left;
+  line-height: 1.18;
+  min-width: 0;
+  white-space: normal;
+  text-wrap: balance;
+}
+#nameplate span {
+  padding: 6px;
+  background: radial-gradient(ellipse, #000b, transparent 76%);
+}
+#stone {
+  font-style: normal;
+}
+#nameplate small {
+  display: block;
+  color: #eee;
+  font-size: 11px;
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+#nameplate small:last-child {
+  color: #ddd;
+}
+#nameplate:hover span {
+  text-decoration: none;
+}
+#nameplate:hover em {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
+}
+#nameplate path {
+  stroke-opacity: 0.86;
+}
+#nameplate.saved circle {
+  fill: #fff;
+}
+.flying #nameplate,
+.flying #ripple {
+  visibility: hidden;
+}
+#paths button {
+  font: 24px var(--hand);
+}
+#paths small {
+  display: block;
+  color: #eee;
+}
+#help {
+  min-height: 0;
+  line-height: 1.6;
+}
+#ask {
+  margin-bottom: 0;
+}
+#actions {
+  gap: 0 17px;
+}
+#actions button {
+  font-size: 18px;
+}
+#actions .quiet {
+  font-size: 12px;
+}
+main {
+  width: min(565px, 100% - 2 * var(--edge));
+  bottom: calc(70px + env(safe-area-inset-bottom));
+}
+footer {
+  bottom: max(env(safe-area-inset-bottom), 10px);
+}
+body::after {
+  background: linear-gradient(#0008, transparent 23%, transparent 59%, #0008 78%, #000 98%);
+}
+body:has(#bar:not([hidden]))::after,
+body:has(#accept)::after {
+  background: linear-gradient(#0008, transparent 23%, transparent 46%, #0009 67%, #000 95%);
+}
+#title {
+  font-size: clamp(32px, 5.7svh, 57px);
+}
+#sheet .legend {
+  font: 19px/1.4 var(--read);
+  color: #eee;
+  max-width: 54ch;
+}
+#sheet .quote {
+  font: italic 17px/1.45 var(--read);
+  color: #ddd;
+  margin: 12px 0 18px;
+}
+#sheet summary {
+  cursor: pointer;
+  line-height: 44px;
+  background: linear-gradient(#ffffff24, #ffffff24) bottom / 100% 1px no-repeat;
+}
+#sheet summary::after {
+  width: var(--shift);
+  margin-top: -4px;
+  opacity: 0.78;
+}
+#sheet summary::marker {
+  font-size: 11px;
+  color: #aaa;
+}
+#sheet summary small {
+  float: right;
+  line-height: 44px;
+}
+#sheet details p {
+  margin: 12px 0 16px 16px;
+  line-height: 1.6;
+}
+#sheet details[open] summary {
+  color: #fff;
+}
+#sheet summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#paths small {
+  font-size: 11px;
+}
+#nameplate em {
+  text-decoration: underline;
+  text-decoration-color: #777;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+#nameplate small:first-of-type {
+  margin-top: 5px;
+}
+#sheet input {
+  width: 100%;
+  appearance: none;
+  background: linear-gradient(#aaa, #aaa) center / 100% 1px no-repeat;
+  margin: 0;
+  cursor: ew-resize;
+}
+#sheet input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid white;
+  background: #111;
+}
+header {
+  pointer-events: none;
+}
+header button {
+  pointer-events: auto;
+}
+button:disabled {
+  pointer-events: none;
+}
+.flying header button {
+  pointer-events: none;
+}
+@media (max-width: 550px) {
+  #chart {
+    width: 43vw;
+  }
+  #chart small {
+    font-size: 10px;
+  }
+  #chart span {
+    font-size: 12px;
+  }
+  #actions {
+    column-gap: 13px;
+  }
+  #actions button {
+    font-size: 17px;
+  }
+  #actions .quiet {
+    font-size: 11px;
+  }
+  #nameplate small {
+    font-size: 10px;
+  }
+  #paths button {
+    font-size: 20px;
+  }
+  #nameplate {
+    max-width: 38vw;
+  }
+  main {
+    bottom: calc(54px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 560px) {
+  #chart {
+    width: 116px;
+  }
+  #chart small,
+  #nameplate small {
+    font-size: 9px;
+  }
+  #chart span {
+    font-size: 11px;
+  }
+  #nameplate {
+    font-size: 19px;
+  }
+  #title {
+    font-size: 24px;
+  }
+  main {
+    bottom: 42px;
+    max-height: 52dvh;
+  }
+  footer {
+    bottom: 0;
+  }
+  #actions button {
+    min-height: 36px;
+  }
+  #help,
+  #detail,
+  #caption {
+    line-height: 1.3;
+  }
+}

@@ -1,4 +1,19 @@
 const imageName = 'violetto-quarry-working.gguf';
+export const cacheName = `violetto-degrees-v2:${new URL('.', location.href).pathname}`;
+
+// Wait for activation so the first load caches this browser's WASM variant.
+// Callers can still run online when service workers are unavailable.
+export async function enableOffline() {
+  if (!navigator.serviceWorker || navigator.serviceWorker.controller) return;
+  const registration = await navigator.serviceWorker.register('./offline.js');
+  const worker = registration.installing ?? registration.active;
+  if (worker) await new Promise((resolve) => {
+    worker.onstatechange = () => {
+      if (['activated', 'redundant'].includes(worker.state)) resolve();
+    };
+    worker.onstatechange();
+  });
+}
 
 async function removeImage(dir) {
   try {
@@ -10,11 +25,12 @@ async function removeImage(dir) {
 
 // The browser releases a document's Web Lock even if the renderer is killed.
 // Never reap a file (or mark a run interrupted) while another tab still owns it.
-export async function recoverIdleImage(onIdle) {
+export async function recoverIdleImage(onIdle, options = {}) {
   if (!navigator.locks) return onIdle();
-  await navigator.locks.request(imageName, async () => {
-    onIdle();
+  await navigator.locks.request(imageName, options, async (lock) => {
+    if (!lock) throw Error('Close the other Violetto tab before resetting.');
     if (navigator.storage?.getDirectory) await removeImage(await navigator.storage.getDirectory());
+    await onIdle();
   });
 }
 
@@ -63,45 +79,43 @@ export async function openSlice(options, signal, onSaved, onPhase) {
     release = resolve;
   });
   return new Promise((resolve, reject) => {
-    // Allow a closing tab or a queued cleanup to finish; never wait for a live model indefinitely.
-    let acquired = false;
-    const done = navigator.locks.request(
-      imageName,
-      { signal: AbortSignal.timeout(1500) },
-      async () => {
-        acquired = true;
-        onPhase('Preparing temporary storage');
-        const dir = await navigator.storage.getDirectory();
-        let model;
+    // A slow frame can delay delivery even when the file is free. Start the
+    // grace period for a closing tab only after the browser reports contention.
+    const done = navigator.locks.request(imageName, { ifAvailable: true }, (lock) => {
+      if (lock) return hold();
+      const deadline = AbortSignal.timeout(1500);
+      return navigator.locks.request(imageName, { signal: deadline }, hold).catch((error) => {
+        if (error !== deadline.reason) throw error;
+        throw Error('Violetto is open in another tab. Close that tab, then choose again.');
+      });
+    });
+    done.catch(reject);
+
+    async function hold() {
+      onPhase('Preparing temporary storage');
+      const dir = await navigator.storage.getDirectory();
+      let model;
+      try {
+        await assembleSlice(options, signal, onSaved, onPhase);
+        onPhase('Opening the model');
+        const handle = await dir.getFileHandle(imageName);
+        model = await loadModel(await handle.getFile());
+        resolve({
+          model,
+          close: () => {
+            release();
+            return done;
+          },
+        });
+        await lifetime;
+      } finally {
         try {
-          await assembleSlice(options, signal, onSaved, onPhase);
-          onPhase('Opening the model');
-          const handle = await dir.getFileHandle(imageName);
-          model = await loadModel(await handle.getFile());
-          resolve({
-            model,
-            close: () => {
-              release();
-              return done;
-            },
-          });
-          await lifetime;
+          await model?.exit();
         } finally {
-          try {
-            await model?.exit();
-          } finally {
-            await removeImage(dir);
-          }
+          await removeImage(dir);
         }
-      },
-    );
-    done.catch((error) =>
-      reject(
-        !acquired && error.name === 'TimeoutError'
-          ? Error('Violetto is open in another tab. Close that tab, then choose again.')
-          : error,
-      ),
-    );
+      }
+    }
   });
 }
 
@@ -126,8 +140,7 @@ async function loadModel(file) {
   }
 }
 
-// `onStep(text, input, written)` reports the prompt's IDs before the model reads them, then the text
-// so far with the IDs written so far. Free text has no written IDs (see below).
+// Frames can arrive before the text. Match each measurement to the token it predicted.
 export async function generate(model, q, signal, onStep) {
   const prompt = `<|endoftext|><|im_start|>system\nYou are a helpful assistant.\nPlease reason step by step, and put your final answer within \\boxed{}.<|im_end|>\n<|im_start|>user\n${q.q}<|im_end|>\n<|im_start|>assistant\n<think>\n</think>\n\n${q.worked ? 'Solution: ' : 'The final answer is \\(\\boxed{'}`;
   const input = await model.tokenize(prompt),
@@ -136,7 +149,11 @@ export async function generate(model, q, signal, onStep) {
     throw Error('Please shorten the question to fit the model context.');
   const c = { text: '', finish_reason: null, logprobs: { content: [] } };
   onStep?.('', input, []);
+  const frames = [];
+  let unobserve;
   try {
+    if (q.route && onStep)
+      unobserve = model.observe?.(input.length, (frame) => { frames[frame.index] = frame; });
     await model.createCompletion({
       prompt,
       max_tokens: limit,
@@ -148,8 +165,12 @@ export async function generate(model, q, signal, onStep) {
         const tokens = part.logprobs?.content;
         if (tokens) c.logprobs.content.push(...tokens);
         if (part.text) c.text += part.text;
-        if (part.text || tokens?.length)
-          onStep?.(c.text, input, c.logprobs.content.map((t) => t.id));
+        if (part.text || tokens?.length) {
+          const ids = c.logprobs.content.map((t) => t.id);
+          const frame = tokens?.length && frames[ids.length - 1];
+          if (frame) onStep(c.text, input, ids, frame);
+          else onStep?.(c.text, input, ids);
+        }
         if (part.finish_reason) c.finish_reason = part.finish_reason;
       },
       // Compare actual generated IDs, never a retokenization of the displayed answer.
@@ -163,6 +184,8 @@ export async function generate(model, q, signal, onStep) {
     throw Error(
       'Violetto could not finish this answer. Your weights are still saved; try another wording.',
     );
+  } finally {
+    unobserve?.();
   }
   if (signal.aborted) throw Error('Generation stopped. Your weights are still saved.');
   const ids = c.logprobs.content.map((t) => t.id);
