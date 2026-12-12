@@ -100,8 +100,8 @@ export function workshop(canvas, blocks) {
   shader(
     gl.VERTEX_SHADER,
     `
- in vec3 base,dim; in vec2 spin; in vec3 pigment; in vec4 marks; in vec2 measures,carve;
- flat out float memory;
+ in vec3 base,dim; in vec2 spin,inscription; in vec3 pigment; in vec4 marks; in vec2 measures,carve;
+ flat out float memory; flat out vec3 record;
  uniform float water;uniform bool mirror;
  uniform vec3 eye; uniform vec4 lens; uniform vec2 turn;
  flat out vec3 imprint;flat out vec4 core; out float row;
@@ -117,13 +117,14 @@ export function workshop(canvas, blocks) {
     side==4?vec3(st.x,.5,st.y):vec3(st.x,-.5,-st.y);
   row=p.y+.5;
   memory=carve.y;
-  vec3 center=base+vec3(carve.x,.5*dim.y+marks.y,0.);
+  record=vec3(inscription,carve.x);
+  vec3 center=base+vec3(0.,.5*dim.y+marks.y,0.);
   vec2 period=vec2(352.,228.);
   center.xz-=period*floor((center.xz-eye.xz)/period+.5);
   if(pigment.x==7.)center.y=water-.01;
   p*=dim;
   world=center+vec3(dot(p.xz,spin*vec2(1.,-1.)),p.y,dot(p.xz,spin.yx));
-  float key=float(gl_InstanceID+1);
+  float key=pigment.x==0.?mod(inscription.x,251.):float(gl_InstanceID+1);
   uv=local*(side<2?dim.xy:side<4?dim.zy:dim.xz);
   style=vec4(pigment.x,pigment.y*(side==5?3.3:side==2?1.56:1.),fract(key*.673+float(side)*.21),pigment.z);
   style.w=style.w*marks.z+marks.w;
@@ -131,7 +132,7 @@ export function workshop(canvas, blocks) {
   if(marks.x<.5)style.y*=.65;
   imprint=vec3(measures,key);
   float scale=clamp(max(dim.x,dim.z)/3.,.64,2.);
-  core=vec4(center.x,min(center.y+dim.y*.5,eye.y+5.*scale),center.z,scale);
+  core=vec4(center.x,base.y+marks.y+min(dim.y*.65,7.),center.z,scale);
   vec3 a=world-eye;
   if(mirror)a.y=2.*water-world.y-eye.y;
   vec2 v=vec2(dot(a.xz,vec2(turn.x,-turn.y)),dot(a.xz,turn.yx));
@@ -153,26 +154,14 @@ export function workshop(canvas, blocks) {
  in vec3 world; in vec2 uv,local; flat in vec4 style;
  uniform vec3 eye; uniform vec4 lens; uniform vec2 screen;uniform float paper,realm;
  flat in vec3 imprint;flat in vec4 core;uniform vec2 phases;
- uniform sampler2D plate,pool; uniform float water,clock;uniform bool mirror;
- uniform vec2 basin;
+ uniform sampler2D plate,pool,profiles; uniform float water,clock;uniform bool mirror;
+ uniform vec3 basin;
  uniform vec4 lights[6];
- flat in float memory; in float row;
+ flat in float memory; flat in vec3 record; in float row;
  out vec4 color;
  float noise(vec2 p){return textureLod(plate,p/1024.,0.).g;}
  float veil(vec2 p){return .50*noise(p)+.25*noise(p*2.7)+.15*noise(p*6.2)+.1*noise(p*14.);}
  float sq(float t){return t*t;}
- // Sample a low bank of mist along the sight line, stopping at the first face.
- // Water carries the bank down as packs arrive. Vaults hold it above the floor.
- float haze(float d){
-  float amount=basin.x+basin.y;
-  if(amount<=0.||d<3.)return 0.;
-  vec3 p=mix(eye,world,min(.72,17./length(world-eye)));
-  float h=p.y-mix(eye.y-1.68,water,basin.x/amount);
-  vec2 q=vec2(p.x+.63*p.z, h+.12*p.z)*vec2(.15,.84);
-  float wisp=veil(q+vec2(.023*clock,0.));
-  float fog=exp(-sq((h-.55-wisp)/(.64+1.6*basin.y+1.5*wisp)));
-  return amount*smoothstep(3.,24.,d)*(.06+.45*sq(wisp))*fog;
- }
  float hash(vec2 p){
   vec3 v=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
   v+=dot(v,v.yzx+19.19);return fract((v.x+v.y)*v.z);
@@ -180,6 +169,17 @@ export function workshop(canvas, blocks) {
  float tooth(vec2 p){
   vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
   return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);
+ }
+ // The bank follows the water or vault floor. Keep the nearest packs in clear air.
+ float haze(float d){
+  if(basin.z<=0.||d<5.||mirror)return 0.;
+  vec3 p=mix(eye,world,min(.8,17./length(world-eye)));
+  float h=p.y-mix(eye.y-1.68,water,basin.x);
+  vec2 q=vec2((p.x+.63*p.z)*.105+.024*clock,(h+.09*p.z)*.32);
+  float drift=.75*tooth(q)+.25*tooth(2.2*q+3.5);
+  float fog=exp(-sq((h-.38-1.25*drift)/(1.52+1.4*basin.y+.65*drift)));
+  float depth=style.x==0.?smoothstep(19.,38.,d):smoothstep(5.,24.,d);
+  return basin.z*depth*(.42+.45*drift)*fog;
  }
  float tide(float t){return smoothstep(.0,.30,t)*(1.-smoothstep(.33,.81,t));}
  float strata(vec2 p,float phase,float beat){
@@ -190,7 +190,7 @@ export function workshop(canvas, blocks) {
   float key=imprint.z;
   float far=smoothstep(9.,39.,length(core.xz-eye.xz));
   float height=world.y-eye.y;
-  float delay=.045*sin(key*3.8)+.105*(1.-far)+.22*(1.-smoothstep(-3.,12.,height));
+  float delay=.105*(1.-far)+.22*(1.-smoothstep(-3.,12.,height));
   vec2 t=phases-delay;
   vec2 amp=vec2(tide(t.x),tide(t.y));
   float power=dot(amp,imprint.xy);
@@ -198,7 +198,7 @@ export function workshop(canvas, blocks) {
   // All faces of a column share one pressure front, expanding from inside the stone.
   vec3 offset=(world-core.xyz)/core.w;
   float radius=length(offset);
-  vec2 roll=(radius-17.*(phases-.20-.045*sin(key*3.8)))/1.45;
+  vec2 roll=(radius-17.*(phases-.20))/1.45;
   float wave=imprint.y==0.||abs(roll.x)<abs(roll.y)?roll.x:roll.y;
   float band=exp(-sq(wave))+.55*exp(-sq((wave+1.62)*2.8));
   float row=offset.y*26.,field=floor(phases.x*40.+key*19.);
@@ -236,7 +236,7 @@ export function workshop(canvas, blocks) {
     float refl=texture(pool,clamp(s+vec2(.19*slope,slope),vec2(.001),vec2(.999))).r;
     float white=pow(max(0.,lap-.91),3.);
     float silver=.018+refl*.82+white*(.56+refl)+.09*noise(q*vec2(4.,128.))+.033*sin(q.y*22.+lap*3.);
-    color=vec4(vec3((silver+.7*haze(z))*smoothstep(.01,.34,s.y)),1.);return;
+    color=vec4(vec3(mix(silver,.26,haze(z))*smoothstep(.01,.34,s.y)),1.);return;
   }
   vec2 pos=vec2((s.x-.5)*screen.x/screen.y,s.y-.5-.5*lens.w);
   float D=style.x<0.?900.:length(eye-world);
@@ -317,8 +317,24 @@ export function workshop(canvas, blocks) {
        if(px>.85||D>33.||fract((uv.y+uv.x)*1.7)<.28)discard;
        a=(.17+.73*min(1.,ink)+.22*grain)*falloff*(1.-.65*fog);
      }else{
-       float vein=abs(fract(seam*.22+.07*face+.22*salt)-.5);
-       a+=falloff*(.045+.13*bed+.15*streak+.44*exp(-vein*62.)*(.6+grain)+light*(.42+etch));
+       // A face has 17 positions, one per weight set in catalog order.
+       float slot=local.x*17.;
+       float present=mod(floor(record.x/exp2(floor(slot))),2.);
+       float line=abs(fract(slot)-.5+.07*(face-.5)+.03*grain);
+       float selected=float(floor(slot)==record.z);
+       float nib=max(.032,units.x*10.);
+       float vein=present*(1.-smoothstep(.0,nib*1.9,line))*(1.-smoothstep(.21,.6,nib));
+       a+=falloff*(.034+.068*bed+.085*streak+vein*(.13+.28*selected)*(.48+face+etch)+light*(.42+etch));
+       // Only the two individually surveyed faces carry a signed, 24-point seam.
+       if(record.y>=0.&&row>0.&&row<1.){
+         float sampleX=clamp(local.x,.5/24.,23.5/24.);
+         float sy=record.y/float(textureSize(profiles,0).y);
+         float shift=(textureLod(profiles,vec2(sampleX,sy),0.).r*255.-128.)/127.;
+         float seamY=uv.y-5.6-1.55*shift-.026*grain;
+         float width=clamp(fwidth(seamY),.015,.24);
+         float silver=1.-smoothstep(.0,width*1.38+.008,abs(seamY));
+         a+=falloff*(.68*silver+.33*exp(-abs(seamY)*6.))*(.75+.6*face+.25*grain);
+       }
        if(memory<1.)a+=exp(-abs(level-memory)*70.);
      }
    }
@@ -330,7 +346,7 @@ export function workshop(canvas, blocks) {
   if(style.x>=0.&&style.w<.13)a*=.55;
   if(style.x>=0.&&style.w>2.)a+=.24;
   if(style.x>=0.)a*=1.-smoothstep(58.,84.,D);
-  a+=haze(D)*(1.+light)*vignette;
+  a=mix(a,.31*vignette,haze(D));
   a+=.054*dust*min(1.,a*12.+.1);
   color=vec4(vec3(clamp(a,0.,1.)),1.);
  }`,
@@ -354,8 +370,9 @@ export function workshop(canvas, blocks) {
       i += n;
     }
   }
-  attributes({ base: 3, dim: 3, spin: 2, pigment: 3 }, 11);
-  const geometry = blocks.flatMap(({ x, y, z, w, h, d, c, s, kind, tone, ink }) => [
+  const profiles = [];
+  attributes({ base: 3, dim: 3, spin: 2, pigment: 3, inscription: 2 }, 13);
+  const geometry = blocks.flatMap(({ x, y, z, w, h, d, c, s, kind, tone, ink, veins, probe }) => [
     x,
     y,
     z,
@@ -367,13 +384,21 @@ export function workshop(canvas, blocks) {
     kind,
     tone,
     ink,
+    veins || 0,
+    probe ? profiles.push(probe.change) - 0.5 : -1,
   ]);
-  geometry.push(0, 0, 0, 1, 1, 1, 1, 0, -1, 0, 0); // sky, behind all six faces
+  geometry.push(0, 0, 0, 1, 1, 1, 1, 0, -1, 0, 0, 0, -1); // sky, behind all six faces
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geometry), gl.STATIC_DRAW);
   attributes({ marks: 4, measures: 2, carve: 2 }, 8);
   gl.enable(gl.CULL_FACE);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  const samples = Uint8Array.from(profiles.flat(), (v) => Math.round(128 + 127 * Math.sign(v) * Math.sqrt(Math.abs(v))));
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 24, profiles.length, 0, gl.RED, gl.UNSIGNED_BYTE, samples);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.uniform1i(loc('profiles'), 2);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -391,7 +416,7 @@ export function workshop(canvas, blocks) {
       gl.bufferData(gl.ARRAY_BUFFER, marks, gl.DYNAMIC_DRAW);
       gl.uniform2fv(loc('phases'), times);
       gl.uniform1f(loc('realm'), cam.realm);
-      gl.uniform2f(loc('basin'), cam.water, cam.vault);
+      gl.uniform3f(loc('basin'), cam.water, cam.vault, cam.mist);
       gl.uniform3fv(loc('eye'), cam.at);
       gl.uniform4fv(loc('lights[0]'), cam.lights);
       gl.uniform1f(loc('water'), -0.08 - fraction * 1.6);

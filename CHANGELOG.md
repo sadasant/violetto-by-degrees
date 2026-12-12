@@ -1,5 +1,13 @@
 # Violetto by Degrees changelog
 
+## 2026-12-12 · What the stone remembers
+
+- We repeated all 48 layer cuts with new numbers. A different group of questions moved most in 15 layers. Names now require a clear lead on both panels. Mist gathers where individual effects differed, stairs bend between unlike layers and the ground rises with the average shift. The [field guide](docs/quarry.md) explains the scales and their limits.
+- **Compare the other cliff** connects layers 0 and 46. At 46, removing attention alone moved probabilities by 1.0 point on average, the shared scales alone by 13.6 and both together by 87.4. At 0 the attention cut alone moved scores further than removing the entire layer. The [survey](research/survey/README.md) includes both panels, the separate output cuts and the controls. The weights, 17 sets and live meter did not change.
+- A saved wall shows which sets share it. On attention and shared output stones, a seam follows the 24 individual effects of lifting that pack. Tap a stone to inspect the same profile. **Change the numbers** compares the two whole-layer surveys. **What changed?** compares readings from your own first prediction with and without a stone.
+- The [new walkthrough](https://sadasant.github.io/violetto-by-degrees/walkthrough.html) visits all six landscapes and replays nine fresh browser runs at 60 fps. [Jump to the two stones at layer 46](https://sadasant.github.io/violetto-by-degrees/walkthrough.html#t=236). The edit changes viewpoints and shortens waits. It does not measure inference speed. The 4K edition combines high-resolution stills and type with lower-resolution WebGL motion.
+- Click or tap anywhere on the poster to play. If playback fails, retry or open the selected MP4 directly. The player still waits for Play before requesting video.
+
 ## 2026-12-12 · The walkable quarry
 
 The [quarry](https://sadasant.github.io/violetto-by-degrees/) now opens inside layer 35. You can walk all 48 layers without a download, save a single stone you find, or ask from wherever you stand. [Watch the walkthrough](https://sadasant.github.io/violetto-by-degrees/walkthrough.html) or follow the [field guide](docs/quarry.md).

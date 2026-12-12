@@ -1,8 +1,9 @@
-"""Measure the full model and 96 independent cuts. Write the survey JSON to stdout."""
+"""Measure independent cuts on two matched panels. Write the survey JSON to stdout."""
 import argparse
 import csv
 import hashlib
 import json
+import re
 import sys
 import tempfile
 from contextlib import closing
@@ -31,7 +32,29 @@ def questions():
     return groups
 
 
-def measure(worker, groups):
+def other_numbers(groups):
+    # Preserve the templates and the digit count of each operand and answer.
+    replacements = {
+        'ADD': [(6, 2, 8), (18, 9, 27), (38, 5, 43), (36, 7, 43)],
+        'MUL2': [(8, 9, 72), (16, 3, 48), (27, 3, 81), (18, 7, 126)],
+        'ZERO': [(7, 7), (31, 31), (56, 56), (29, 29)],
+        'SLf': [(5, 18, 5), (5, 18, 18), (32, 17, 17), (32, 17, 32)],
+        'SEQ': [(23, 25, 27, 29), (3, 5, 7, 9), (32, 34, 36, 38), (47, 49, 51, 53)],
+        'HD2': [(38, 19), (17, 34), (16, 8), (34, 68)],
+    }
+    panel = {}
+    for key, pairs in groups.items():
+        panel[key] = []
+        for (question, answer), values in zip(pairs, replacements[key], strict=True):
+            digits = iter(map(str, values))
+            text = re.sub(r'\d+', lambda _: next(digits), question)
+            result = next(digits)
+            assert not list(digits) and len(answer) == len(result) and len(text) == len(question)
+            panel[key].append((text, result))
+    return panel
+
+
+def measure(worker, groups, modes):
     if worker.info != dict(ready=24, prefix=30, vocab=lab.NTOK):
         raise ValueError(f'Unexpected prompts or vocabulary: {worker.info}')
     entire = set(lab.SPANS)
@@ -53,10 +76,10 @@ def measure(worker, groups):
     delta = max(abs(a - b) for a, b in zip(full, cold))
     print(f'Full model: largest cached vs cold difference {100 * delta:.6f} points', file=sys.stderr)
     data = dict(questions=groups, full=full)
-    for mode in ('attention', 'layer'):
+    for mode in modes:
         data[mode] = []
         for i in range(48):
-            cut = {f'a{i}'}
+            cut = {f'd{i}'} if mode == 'output' else {f'a{i}'}
             if mode == 'layer':
                 cut.add(f'd{i}')
                 cut.update(f'f{i}-{j}' for j in range(26))
@@ -70,8 +93,34 @@ def measure(worker, groups):
     return data
 
 
+def ridge(worker, layer):
+    """Cross the three parts of a cliff layer independently."""
+    results = {}
+    parts = {'a': {f'a{layer}'}, 'd': {f'd{layer}'}, 'f': {f'f{layer}-{i}' for i in range(26)}}
+    for mask in ('full', 'a', 'd', 'ad', 'f', 'fd', 'af', 'afd', 'restored'):
+        cut = set() if mask in ('full', 'restored') else set.union(*(parts[k] for k in mask))
+        worker.set(set(lab.SPANS) - cut)
+        results[mask] = worker.ask('score')
+    if results['restored'] != results['full']:
+        raise RuntimeError(f'Restoring layer {layer} did not recover the original scores')
+    return results
+
+
+def prompts(tok, groups):
+    batch = []
+    for group in groups.values():
+        for question, answer in group:
+            tokens = tok.tok(answer + r'}\).')
+            if tokens[-2:] != [11035, 568]:
+                raise ValueError(f'Unexpected closing tokens: {tokens}')
+            # Include the delimiter (11035), not the punctuation (568) or stop.
+            batch.append(dict(input=tok.question(question), ref=tokens[:-1]))
+    return batch
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--ridge', action='store_true', help='only repeat the two cliff experiments')
     parser.add_argument('bench', type=Path, help='ladder bench beside the llama.cpp CPU libraries')
     parser.add_argument('prospect', type=Path, help='survey worker built from prospect.cpp')
     args = parser.parse_args()
@@ -81,22 +130,24 @@ def main():
         if hashlib.file_digest(f, 'sha256').hexdigest() != MODEL_HASH:
             raise ValueError(f'Wrong source GGUF: {lab.FULL}')
 
-    groups = questions()
+    first = questions()
+    second = other_numbers(first)
     with tempfile.TemporaryDirectory(prefix='survey-') as tmp:
         work = str(Path(tmp) / 'model.gguf')
         lab.BENCH, lab.BACKENDS = str(bench), str(bench.parent)
         with closing(lab.Lab([], work=work, threads=4)) as tok:
-            prompts = []
-            for group in groups.values():
-                for question, answer in group:
-                    tokens = tok.tok(answer + r'}\).')
-                    if tokens[-2:] != [11035, 568]:
-                        raise ValueError(f'Unexpected closing tokens: {tokens}')
-                    # Include the delimiter (11035), not the punctuation (568) or stop.
-                    prompts.append(dict(input=tok.question(question), ref=tokens[:-1]))
+            a = prompts(tok, first)
+            b = prompts(tok, second)
         lab.BENCH = str(prospect)
-        with closing(lab.Lab(prompts, work=work, threads=4)) as worker:
-            data = measure(worker, groups)
+        data = {}
+        for panel, batch, groups in [('original', a, first), ('repeat', b, second)]:
+            with closing(lab.Lab(batch, work=work, threads=4)) as worker:
+                if args.ridge:
+                    data[panel] = {i: ridge(worker, i) for i in (0, 46)}
+                elif panel == 'original':
+                    data = measure(worker, groups, ('output', 'attention', 'layer'))
+                else:
+                    data['repeat'] = measure(worker, groups, ('layer',))
     json.dump(data, sys.stdout, allow_nan=False)
 
 

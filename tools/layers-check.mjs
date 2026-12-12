@@ -56,14 +56,51 @@ async function explore(page) {
   assert.equal(await page.locator('#sheet details').count(), 6);
   assert.equal(await page.locator('#sheet details p').count(), 24);
   assert.equal(await page.innerText('#sheet details:first-of-type small'), '27.9 points');
+  assert.equal(await page.locator('#sheet svg circle').count(), 24);
+  await page.click('#repeat');
+  assert.equal(await page.innerText('#heading'), 'Other numbers');
+  assert.match(await page.textContent('#sheet'), /Counting up by two: 47, 49, 51/);
+  assert.equal(await page.locator('#pillar').count(), 0, 'The repeat only measured whole layers');
+  await page.click('#repeat');
+  assert.match(await page.textContent('#sheet'), /Counting up by two: 37, 39, 41/);
   await page.click('#pillar');
   await page.click('#study');
   assert.equal(await page.innerText('#heading'), 'Without a36');
   assert.equal(await page.innerText('#sheet details:first-of-type small'), '17.4 points');
   await page.click('#sheet details:first-of-type summary');
   assert.match(await page.innerText('#sheet details[open]'), /85\.8% with\s+\/\s+85\.6% without/);
+  await page.click('#whole');
+  await page.click('#output');
+  assert.equal(await page.innerText('#heading'), 'd36');
+  await page.click('#study');
+  assert.equal(await page.innerText('#heading'), 'Without d36');
+  assert.equal(await page.locator('#sheet details p').count(), 24);
   await page.keyboard.press('Escape');
   assert.equal(await page.innerText('#stone'), 'a35');
+
+  // Products lead at 34 only until we substitute new numbers. Sequences lead twice at 33.
+  await page.click('#chart');
+  await page.press('#sheet input[type=range]', 'ArrowLeft');
+  assert.match(await page.innerText('#sheet'), /Layer 34\s+\/\s+Ridge\s+\//);
+  await page.click('#formation');
+  assert.match(await page.innerText('#sheet details:first-of-type'), /Products\s+54\.1 points/);
+  await page.click('#repeat');
+  assert.match(await page.innerText('#sheet details:first-of-type'), /Sums\s+39\.8 points/);
+  await page.getByText('All layers', { exact: true }).click();
+  await page.press('#sheet input[type=range]', 'ArrowLeft');
+  assert.match(await page.innerText('#sheet'), /Layer 33\s+\/\s+Sequence Ridge/);
+  await page.press('#sheet input[type=range]', 'Home');
+  await page.click('#formation');
+  assert.match(await page.innerText('#pillar'), /a0.*\s+89\.9 points/);
+  const cliff = page.locator('#sheet .cut small');
+  assert.deepEqual(await cliff.allTextContents(), ['89.9 points', '1.0 points', '85.6 points']);
+  await page.click('#otherCliff');
+  assert.deepEqual(await cliff.allTextContents(), ['1.0 points', '13.6 points', '87.4 points']);
+  assert.match(await page.innerText('#pillar'), /a46.*\s+1\.0 points/);
+  assert.match(await page.innerText('#output'), /d46.*\s+13\.6 points/);
+  await page.click('#repeat');
+  assert.equal(await cliff.count(), 0, 'Never show original stone shifts against a different panel');
+  await page.click('#close');
 }
 
 async function walk(page) {
@@ -136,6 +173,16 @@ async function infer(page, requests) {
     assert.match(await page.innerText('#signal'), /Signal \d+\.\d RMS/);
     await run('#lift', cut);
     assert.equal(await page.innerText('#signal'), 'Lifted');
+    await page.click('#trace');
+    assert.match(await page.innerText('#sheet'), /readings changed in 12 of 48 layers/);
+    assert.match(await page.innerText('#sheet'), /a36\s+.*RMS → 0\.0 RMS/);
+    await page.press('#sheet input[type=range]', 'ArrowLeft');
+    assert.match(await page.innerText('#sheet'), /No difference in the recorded readings here/);
+    await page.press('#sheet input[type=range]', 'End');
+    assert.match(await page.innerText('#sheet'), /f47-\d+\s+.*% of layer energy →/);
+    await page.click('#allStones');
+    assert.equal(await page.innerText('#heading'), '48 layers');
+    await page.click('#close');
     await run('#restore', control);
     assert.match(await page.innerText('#detail'), /Restored a36/);
   }
@@ -186,6 +233,22 @@ async function visit(mobile) {
     }
     assert(!requests.some((u) => /huggingface\.co|\/(runtime|traces)\/|\.(bin|pack|wasm)\b|pack-hashes|assemble\.js/.test(u)),
       'No model, runtime, recording or pack checksums before consent');
+    if (mode === 'static') {
+      await page.route('**/*.mp4', (route) => route.fulfill({ contentType: 'video/mp4', body: 'invalid video' }));
+      await page.click('#about');
+      await page.click('#tour');
+      await page.locator('video').waitFor();
+      assert(!requests.some((url) => url.endsWith('.mp4')), 'Wait for Play before requesting the film');
+      // Hit the middle of the poster, not the browser’s small native play control.
+      const { x, y, width, height } = await page.locator('video').boundingBox();
+      const center = [x + width / 2, y + height / 2];
+      if (mobile) await page.touchscreen.tap(...center);
+      else await page.mouse.click(...center);
+      const direct = page.locator('#error a');
+      await direct.waitFor({ timeout: 5000 });
+      assert.match(await direct.getAttribute('href'), /violetto-1080p\.mp4$/);
+      assert(requests.includes(await direct.getAttribute('href')));
+    }
     if (inference) await infer(page, requests);
     assert.deepEqual(errors, []);
   } finally {

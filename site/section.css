@@ -393,6 +393,7 @@ dialog .row {
 }
 #heading::after,
 #sheet button::after,
+#sheet .cut::after,
 #sheet summary::after {
   content: '';
   display: block;
@@ -606,9 +607,12 @@ dialog button {
 }
 #paths button {
   font: 24px var(--hand);
+  white-space: normal;
+  text-wrap: balance;
 }
 #paths small {
   display: block;
+  white-space: nowrap;
   color: #eee;
 }
 #help {
@@ -653,6 +657,20 @@ body:has(#accept)::after {
   font: italic 17px/1.45 var(--read);
   color: #ddd;
   margin: 12px 0 18px;
+}
+#sheet .cut {
+  display: grid;
+  grid-template-columns: 14ch 1fr 12ch;
+  align-items: center;
+  margin: 8px 0;
+  color: #eee;
+}
+#sheet .cut::after {
+  width: var(--shift);
+}
+#sheet .cut small {
+  order: 1;
+  text-align: right;
 }
 #sheet summary {
   cursor: pointer;

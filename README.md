@@ -4,13 +4,15 @@
 
 [![Play the narrated walkthrough of Violetto by Degrees](docs/assets/walkthrough.webp)](https://sadasant.github.io/violetto-by-degrees/walkthrough.html)
 
-**[Enter the quarry](https://sadasant.github.io/violetto-by-degrees/)** · [Watch the 3:17 walkthrough](https://sadasant.github.io/violetto-by-degrees/walkthrough.html) · [4K, 1080p and captions on Hugging Face](https://huggingface.co/datasets/sadasat/violetto-by-degrees-film) · [Changelog](CHANGELOG.md)
+**[Enter the quarry](https://sadasant.github.io/violetto-by-degrees/)** · [Watch the 4:59 walkthrough](https://sadasant.github.io/violetto-by-degrees/walkthrough.html) · [4K, 1080p and captions on Hugging Face](https://huggingface.co/datasets/sadasat/violetto-by-degrees-film) · [Changelog](CHANGELOG.md)
 
 Daniel Rodríguez and Astra 6.3 split Paradigma’s [Limite-1B-Violetto](https://paradigma.inc/blog/limite-1b-violetto/) into pieces your browser can fetch as you need them. Walk through the model’s 48 layers for free, or ask a question. Your words and operators suggest one of 17 overlapping sets of weights. You can change the set, read the exact prompt and check the cost before you download. Violetto writes the answer on your device.
 
 **Try `1 + 1`, then `6 × 7`.** In the film the Sums weights gave us `2`, then `49`. Multiplication reused 232.0 MB, added 51.7 MB and answered `42`. The browser leaves out everything outside the chosen set, even weights you already have. Allow space for the runtime, a 670 MB temporary file and substantial RAM. Your text stays local, though [downloads can give away the topic](docs/degrees.md).
 
-**Did a moving wall matter?** The [terrain](docs/quarry.md) comes from [96 cuts to the full model](research/survey/README.md). The ripples on the walls and map come from [activity measured during your own run](docs/runtime.md). After multiplication, choose **Walk to a36**. Ask for half of 26, lift that attention pack and put it back. Repeat with 12. The same cut broke one answer and fixed the other.
+**Did a moving wall matter?** The [terrain](docs/quarry.md) comes from [experiments on the full model](research/survey/README.md). The ripples on the walls and map come from [activity measured during your own run](docs/runtime.md). After multiplication, choose **Walk to a36**. Ask for half of 26, lift that attention pack and open **What changed?** Put it back and repeat with 12. The same cut broke one answer and fixed the other.
+
+**Why isn't layer 34 called Multiplication Ridge?** Open the map, tap 34, choose **Why Ridge?** and **Change the numbers**. The largest shift moved from products to sums. Try the same thing at 33. That ridge kept its name.
 
 **These are experiments.** A name like “multiplication” describes the questions used to find a route. It does not describe everything those weights do or guarantee a correct answer. See [what happened on new questions](research/fork/README.md). For the original, checked experiment choose **[Guided degrees](https://sadasant.github.io/violetto-by-degrees/#degrees)**. The eight downloads start with 65.8 MB and one question: *Add zero to 6. What do you get?*
 

@@ -127,6 +127,8 @@ export function stage(world, state) {
       u,
       water,
       vault,
+      // Signed changes that fail to repeat collect as mist, deepest in enclosed basins.
+      mist: (0.3 + 0.7 * (water + vault)) * Math.sqrt(clamp(mix(room.drift, next.drift, progress) / 0.12)),
       reflect: false,
     };
   }
@@ -200,6 +202,7 @@ export function stage(world, state) {
     c.setTransform(d, 0, 0, d, 0, 0);
     c.clearRect(0, 0, w, h);
     const local = !large && (flight || state.walk || !state.route);
+    const changes = large && state.changes;
     const kx = local ? w / 105 : w / (X + 12),
       ky = local ? h / 71 : h / (Z + 6);
     const angle = local ? cam.turn : 0,
@@ -213,7 +216,7 @@ export function stage(world, state) {
     };
     c.save();
     c.translate(w / 2, mid);
-    c.globalAlpha = local ? 1 : state.route ? 0.43 : 0.84;
+    c.globalAlpha = changes ? 0.25 : local ? 1 : state.route ? 0.43 : 0.84;
     terrain(c, ox, oz, kx, ky, angle, local);
     c.restore();
     if (large) landings.clear();
@@ -242,6 +245,18 @@ export function stage(world, state) {
       for (const p of r.packs) {
         if (!p.here && !included(p) && !local && p !== state.lift) continue;
         const [a, b] = xy(p);
+        if (changes) {
+          const v = changes.get(p);
+          if (v) {
+            c.beginPath();
+            c.arc(a, b, 1 + 4 * Math.sqrt(Math.abs(v)), 0, 2 * PI);
+            c.lineWidth = 0.9;
+            c.strokeStyle = c.fillStyle = 'white';
+            if (v > 0) c.fill();
+            else c.stroke();
+          }
+          continue;
+        }
         const power = p.signal && t < 1.16 ? p.signal * sin(PI * clamp(t / 1.16)) : 0;
         const z = large ? 1.7 : local ? 1.85 : 0.94;
         const m = z * (p.id[0] === 'a' ? 2 : 1) * (1 + power * 1.8);
@@ -407,6 +422,7 @@ export function stage(world, state) {
               : 0;
       marks[k + 4] = t < 1.3 ? p.signal || 0 : 0;
       marks[k + 5] = times[1] < 1.3 ? p.echo || 0 : 0;
+      marks[k + 6] = p.id && included(p) ? state.route.slot : -1;
       marks[k + 7] = p.id ? p.value : -1;
     }
     if (gpu) {

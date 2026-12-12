@@ -10,7 +10,37 @@ from prepare import ROOT
 SITE = ROOT/'site'
 FRAME = 48*26  # One recorded byte per feed-forward layer and channel group.
 
+def check_survey():
+    survey = ROOT/'research/survey'
+    raw = json.loads((survey/'results.json').read_text())
+    cuts = json.loads((SITE/'cuts.json').read_text())
+    for source, catalog, modes in ((raw, cuts, ('layer', 'attention', 'output')),
+                                   (raw['repeat'], cuts['repeat'], ('layer',))):
+        questions = source['questions']
+        if list(questions) != ['ADD', 'MUL2', 'ZERO', 'SLf', 'SEQ', 'HD2'] or any(len(q) != 4 for q in questions.values()):
+            raise ValueError('Stone seams require six groups of four questions in survey order')
+        if list(questions.items()) != list(catalog['questions'].items()):
+            raise ValueError('Survey question order changed in cuts.json')
+        for mode in ('full', *modes):
+            rows = [source[mode]] if mode == 'full' else source[mode]
+            if len(rows) != (1 if mode == 'full' else 48) or any(len(row) != 24 or not all(0 <= v <= 1 for v in row) for row in rows):
+                raise ValueError('Invalid survey scores: '+mode)
+            rounded = [[round(v, 7) for v in row] for row in rows]
+            if catalog[mode] != (rounded[0] if mode == 'full' else rounded):
+                raise ValueError('Rebuild cuts.json from the survey: '+mode)
+    ridge = json.loads((survey/'ridge.json').read_text())
+    for panel, source in [('original', raw), ('repeat', raw['repeat'])]:
+        for i in (0, 46):
+            rows = ridge[panel][str(i)]
+            if source is raw and (rows['a'] != raw['attention'][i] or rows['d'] != raw['output'][i]):
+                raise ValueError(f'Layer {i} single cuts disagree with the survey')
+            for keys, row in [('full restored', source['full']), ('d f fd', rows['d']),
+                              ('ad af afd', source['layer'][i])]:
+                if any(rows[key] != row for key in keys.split()):
+                    raise ValueError(f'Layer {i} follow-up disagrees on {panel}: {keys}')
+
 def check():
+    check_survey()
     bank = json.loads((SITE/'bank/index.json').read_text())
     stages = json.loads((ROOT/'recipe/stages.json').read_text())
     questions = json.loads((SITE/'questions.json').read_text())

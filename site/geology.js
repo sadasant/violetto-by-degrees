@@ -1,6 +1,6 @@
 import { network } from './signs.js';
 import { ease, mix, delta } from './world.js';
-import { survey, points } from './survey.js';
+import { survey, points, distance } from './survey.js';
 
 export const X = 352,
   Z = 228;
@@ -13,13 +13,13 @@ const C = 'Cleft',
 function terrain(probe) {
   const [a, b] = probe.groups;
   const subject = a.title.toLowerCase();
-  const note = `Most sensitive to this layer: ${subject}`;
+  const note = `Largest shift: ${subject}, ${points(a.shift)}`;
   if (probe.mean >= 0.5)
     return {
       name: R,
       clue: 'Broad shifts',
       note: `Average probability shift: ${points(probe.mean)}`,
-      reason: `This peak marks an unusually broad change. Removing the layer shifted answer probabilities by over 50 points on average across all six groups.`,
+      reason: `The cliff marks a broad change. Removing layer ${probe.layer} shifted scores by ${points(probe.mean)} on average across all six groups.`,
     };
   if (b.shift >= 0.8 * a.shift)
     return {
@@ -54,20 +54,31 @@ function terrain(probe) {
       name: V,
       clue: a.title,
       note,
-      reason: `The arches repeat because sequences stood out. Without this layer, the probability of the expected answer shifted by ${points(a.shift)} on average for four sequences, more than for any other group.`,
+      reason: `Each arch marks one sequence. Its crown rises further where the score changed more. The four shifts averaged ${points(a.shift)}, more than for any other group.`,
     };
   return {
     name: L,
     clue: a.title,
     note,
-    reason: `The seam follows ${subject}, the group that moved most here. The average change was ${points(a.shift)} when we removed this layer.`,
+    reason: `Four veins follow the four questions about ${subject}. This group moved most here, by ${points(a.shift)} on average when we removed the layer.`,
   };
+}
+
+// A shape describes the first survey. A subject has to stand out twice to earn a name.
+function landmark(shape, first, repeat) {
+  if (first.mean >= 0.5 && repeat.mean >= 0.5) return 'Great Ridge';
+  const leader = first.groups[0].key;
+  const clear = ({ groups: [a, b] }) => a.key === leader && a.shift >= 0.1 && b.shift < 0.8 * a.shift;
+  if (!clear(first) || !clear(repeat) || shape === W) return shape;
+  const names = { ADD: 'Sum', MUL2: 'Product', ZERO: 'Zero', SLf: 'Comparison', SEQ: 'Sequence', HD2: 'Halves & doubles' };
+  return `${names[leader]} ${shape}`;
 }
 
 export function quarry(bank, routes, data) {
   const sizes = new Map(bank.groups.flatMap((g) => g.members));
   const common = [...sizes.keys()].filter((id) => !network(id));
-  for (const r of routes) {
+  for (const [i, r] of routes.entries()) {
+    r.slot = i;
     const bits = atob(r.bits);
     r.set = new Set([...common, ...bank.order.filter((_, i) => bits.charCodeAt(i >> 3) & (1 << i % 8))]);
     r.title = r.kind[0].toUpperCase() + r.kind.slice(1);
@@ -76,8 +87,6 @@ export function quarry(bank, routes, data) {
     all = [],
     byId = new Map(),
     edges = [];
-  let seed = 73015;
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const { sin, cos, PI, hypot } = Math;
   function box(x, y, z, w, h, d, a = 0, ink = 0.29, kind = 3, tone = 0.052) {
     const p = { x, y, z, w, h, d, c: cos(a), s: sin(a), ink, kind, tone, rise: 0 };
@@ -90,34 +99,39 @@ export function quarry(bank, routes, data) {
     const ids = [`a${i}`, ...Array.from({ length: 26 }, (_, g) => `f${i}-${g}`), `d${i}`];
     const packs = ids.map((id, j) => {
       const ways = routes.filter((r) => r.set.has(id));
-      const p = { id, ways, layer: i, cell: j > 0 && j < 27 ? 26 * i + j - 1 : -1 };
+      const veins = ways.reduce((bits, r) => bits | (1 << r.slot), 0);
+      const p = { id, ways, veins, layer: i, cell: j > 0 && j < 27 ? 26 * i + j - 1 : -1 };
       byId.set(id, p);
       all.push(p);
       return p;
     });
     const probe = survey(data, data.layer[i]),
+      repeat = survey(data.repeat, data.repeat.layer[i]),
       { shifts } = probe;
+    probe.layer = i;
     packs[0].probe = survey(data, data.attention[i]);
+    packs[27].probe = survey(data, data.output[i]);
     const { name, clue, reason, note } = terrain(probe);
     const form = name === V || name === L ? 1 : name === R || name === S ? 2 : 0;
-    const grade = name === W ? 0.12 : name === R ? 15 : name === S ? 8 : name === V ? 6 : name === L ? 2 : 4;
     // Pull each landing toward the centre of its own contour field.
     const moment = (f) =>
       shifts.reduce((n, v, j) => n + v * f((PI * 2 * j) / shifts.length), 0) /
       (probe.mean * shifts.length + 0.05);
     const x = ((i * 22) % X) + 4.4 * moment(cos),
       z = ((i * 38) % Z) + 3.6 * moment(sin);
-    const strength = Math.log1p(18 * probe.mean) / Math.log(19);
-    const y = grade + (name === W ? 0 : 6 * strength);
+    // A shallow shore below four points, then a logarithmic climb on one scale.
+    const y = 0.1 + 9 * Math.min(probe.mean, 0.04) + 5 * Math.log1p(75 * Math.max(0, probe.mean - 0.04));
     const room = {
       i,
       name,
+      title: landmark(name, probe, repeat),
       clue,
       reason,
       note,
       probe,
+      repeat,
+      drift: distance(probe, repeat),
       shifts,
-      strength,
       form,
       cliff: probe.mean >= 0.5,
       ids,
@@ -136,16 +150,16 @@ export function quarry(bank, routes, data) {
       const dx = delta(b.x - a.x, X),
         dz = delta(b.z - a.z, Z),
         wet = a.name === W || b.name === W;
-      const bend = (b.strength - a.strength) * 3.8,
-        peak = wet ? 0 : 1 + 3 * Math.abs(a.strength - b.strength);
+      const contrast = Math.sqrt(distance(a.probe, b.probe));
+      const bend = side * 4 * contrast;
       const width = (r) =>
         r.name === W ? 1.42 : r.name === R ? 1.55 : r.name === S ? 2.8 : r.name === V ? 2.35 : 1.94;
       function at(t) {
-        const turn = t + sin(t * PI * 2) * 0.012 + sin(t * PI * 4) * 0.018;
         const grade = ease((t - (a.name === W ? 0.34 : 0.08)) / (wet ? 0.58 : 0.84));
+        // Curve away from the central stone on both approaches to a landing.
         return [
-          a.x + side * 0.75 + (dx - side * 1.5) * turn + bend * sin(t * PI) ** 2,
-          mix(a.y, b.y, grade) + peak * sin(PI * t) ** 2,
+          a.x + side * 0.75 + (dx - side * 1.5) * t + bend * sin(t * PI) * sin(2 * t * PI),
+          mix(a.y, b.y, grade),
           a.z + dz * t,
         ];
       }
@@ -181,7 +195,9 @@ export function quarry(bank, routes, data) {
       }
     }
   for (const room of rooms) {
-    const { x, y, z, i, packs, name, strength, cliff } = room;
+    const { x, y, z, packs, name, cliff } = room;
+    const [first, second] = room.probe.groups;
+    const relief = (test) => Math.sqrt(test.shift);
     const wet = name === W,
       ridge = name === R,
       strata = name === S,
@@ -194,7 +210,7 @@ export function quarry(bank, routes, data) {
     if (wet) box(x, -0.1, z, 43, 0.02, 38, 0, 0, 7);
     function put(p, u, v, w, h, d, angle) {
       // At the two broadest cuts the stairs look down over the channel groups.
-      const floor = cliff && p.cell >= 0 ? y - 18 - 6 * cos(p.cell) : y;
+      const floor = cliff && p.cell >= 0 ? y - 12 - 10 * room.probe.mean : y;
       Object.assign(p, box(x + u, floor - 1.72, z + v, w, h + 1.72, d, angle, 0.55, 0, 0.048));
       blocks[blocks.length - 1] = p;
       box(x + u, -15, z + v, w + 0.46, floor + 15.1, d + 0.44, angle, 0.31);
@@ -202,17 +218,17 @@ export function quarry(bank, routes, data) {
     // A single attention monolith, 13 pairs of channel groups and one output pack.
     const main = packs[0];
     const offset = hand * (ridge ? 2.6 : strata ? -2.1 : lode ? 1.6 : wet ? -0.8 : 0);
-    const scale = ridge ? 0.75 : strata ? 0.62 : wet ? 0.82 : 1;
+    const height = (pack) => 11 + 23 * Math.sqrt(pack.probe.mean);
     put(
       main,
       offset,
       wet ? 14.8 : offset ? 13.6 : 11.8,
       strata ? 4.9 : ridge ? 2.6 : 3.75,
-      (14 + 25 * Math.sqrt(main.probe.mean)) * scale,
+      height(main),
       3.6,
-      0.58 + (i % 3) * 0.17,
+      0.55 + 0.46 * Math.sqrt(main.probe.mean),
     );
-    put(packs[27], -offset, -13, 3.4, (12 + packs[27].ways.length * 0.6) * scale, 3.4, -0.7);
+    put(packs[27], -offset, -13, 3.4, height(packs[27]), 3.4, -0.7);
     for (const side of [-1, 1]) {
       for (let j = 0; j < 13; j++) {
         const dir = j < 7 ? 1 : -1;
@@ -221,17 +237,17 @@ export function quarry(bank, routes, data) {
         const dx = delta(edge.at(dir > 0 ? dz / edge.dz : 1 - dz / edge.dz)[0] - x, X);
         const p = packs[1 + 2 * j + (side === 1 ? 1 : 0)];
         const w = (ridge ? 1.1 : 1.95) + 0.08 * p.ways.length;
-        const h = (8 + p.ways.length * 1.36) * (strata ? 0.42 : ridge ? 0.57 : wet ? 0.7 : lode ? 1.32 : 1);
+        const h = 5 + p.ways.length * 1.12;
         const gap = ridge
-          ? 4 + 2.4 * sin(j * 2 + i)
+          ? 2.6 + 3 * (1 - p.ways.length / routes.length)
           : strata
-            ? 2 + (j % 3)
+            ? 2 + 3 * (1 - p.ways.length / routes.length)
             : wet
-              ? 3.2 + 1.6 * (j % 2)
+              ? 3.2 + 1.6 * (1 - p.ways.length / routes.length)
               : vault
                 ? 3.5
-                : 2.12;
-        put(p, dx + side * (gap + w * 0.5), dir * dz, w, h, 2.27, -side * dir * (0.2 + 0.3 * rand()));
+                : lode ? 2.12 : 2 + 2 * second.shift / first.shift;
+        put(p, dx + side * (gap + w * 0.5), dir * dz, w, h, 2.27, -side * dir * (0.2 + 0.3 * p.ways.length / routes.length));
       }
       for (const dir of [1, -1]) {
         const edge = room.edges.find((e) => e.dir === dir && e.side === side * dir).edge;
@@ -246,7 +262,7 @@ export function quarry(bank, routes, data) {
           const height = 4 + 14 * change;
           for (let j = 0; j < 5; j++)
             for (let k = 0; k < 7; k++) {
-              const shelf = 0.55 * sin(j * 0.8 + i) + 0.25 * rand();
+              const shelf = relief((side < 0 ? first : second).tests[j % 4]);
               bank(
                 1.8 + 3.8 * j,
                 3.7 + k * 0.98 + shelf,
@@ -289,29 +305,32 @@ export function quarry(bank, routes, data) {
         } else if (wet) {
           for (let j = 0; j < 4; j++) {
             const dz = 3.2 + j * 4.8;
-            bank(dz, 7 + rand() * 2, 3 + rand() * 10, 2.8, 2.9, a * 0.32, 0.39);
-            bank(dz, 4.6, -0.38 + rand() * 0.62, 3.6, 4.8, a * 0.42, 0.45);
+            const level = relief((side < 0 ? first : second).tests[j]);
+            bank(dz, 7 + level * 4, 3 + level * 23, 2.8, 2.9, a * 0.32, 0.39);
+            bank(dz, 4.6, -0.38 + level, 3.6, 4.8, a * 0.42, 0.45);
           }
         } else if (ridge) {
-          for (let j = 0; j < 9; j++) {
+          for (const [j, group] of room.probe.groups.entries()) {
             const high = side === hand * dir,
-              dist = 2 + j * 1.8;
-            const height = high ? (13 + rand() * 8) * Math.exp(-((j - 4) ** 2) / 5) : rand() * 2;
-            bank(dist, 7 + rand() * 2, height - (cliff ? 23 : 0), 1.45, 2.3, a * 0.25, 0.31);
+              dist = 3 + j * 2.9;
+            const height = (high ? 24 : 3) * Math.sqrt(group.shift);
+            bank(dist, 7 + group.shift * 2, height - (cliff ? 23 : 0), 1.45, 2.3, a * 0.25, 0.31);
           }
         } else {
           for (let j = 0; j < 10; j++) {
             const dz = 1 + j * 1.91;
-            const gap = lode ? 4.4 + 1.5 * sin(dz * 0.5) : vault ? 7.6 : 5.6 + rand() * 1.8;
-            const h = (lode ? 39 : vault ? 27 : 31) * (0.62 + rand() * 0.6) * ease((20 - dz) / 9);
+            const shift = relief((side < 0 ? first : second).tests[Math.floor(j * 0.4)]);
+            const gap = lode ? 4 + 2 * shift : vault ? 7.6 : 5.6 + 1.8 * second.shift / first.shift;
+            const h = (lode ? 39 : vault ? 27 : 31) * (0.62 + 0.84 * shift) * ease((20 - dz) / 9);
             bank(dz, gap, h, 4.9, 3.6, a * 0.31, 0.29, lode ? 6 : 3);
             if (!lode) bank(dz, gap + 3, h * 0.85, 4.5, 3.2, a * 0.25, 0.22);
           }
         }
         if (vault)
-          for (const dz of [5.6, 11.4, 17.2]) {
+          for (const [j, test] of first.tests.entries()) {
+            const dz = 5.1 + 4.3 * j;
             const span = 6 + dz * 0.55,
-              spring = 3.5 + strength * 6 + (dz > 16 ? 3.5 : 0);
+              spring = 4.2 + relief(test) * 5 + (dz > 16 ? 3.5 : 0);
             box(x + side * (span + 1), -14, z + dir * dz, 3.2, y + spring + 21, 2.6, 0, 0.37);
             for (let k = 0; k < 15; k++) {
               const u = (span * (k + 0.5)) / 15;
@@ -321,12 +340,12 @@ export function quarry(bank, routes, data) {
             }
           }
         if (lode)
-          for (let k = 0; k < 5; k++) {
-            const w = 7 + rand() * 3.3;
+          for (const [k, test] of first.tests.entries()) {
+            const w = 7 + 4 * relief(test);
             box(
-              x + side * (w * 0.5 + 1.55 + sin(i + k)),
-              y + 6.2 + k * 1.6,
-              z + dir * (2.3 + k * 3.7),
+              x + side * (w * 0.5 + 1.55 + relief(test)),
+              y + 6.2 + 5 * relief(test),
+              z + dir * (2.3 + k * 4.3),
               w,
               16,
               4.2,

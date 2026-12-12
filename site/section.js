@@ -1,7 +1,7 @@
 import { $, expand, examples, suggest, halving, mb } from './signs.js';
 import { exits } from './world.js';
 import { quarry, family, reading } from './geology.js';
-import { legend, readings, points } from './survey.js';
+import { legend, readings, points, profile } from './survey.js';
 import { stage } from './lens.js';
 import { cacheName, enableOffline, download, openSlice, generate, recoverIdleImage } from './inference.js';
 
@@ -39,6 +39,7 @@ const s = {
   sample: null,
 };
 const amount = (ids) => [...ids].reduce((n, id) => n + sizes.get(id), 0);
+const bankBytes = amount(sizes.keys());
 const missing = (ids) => [...ids].filter((id) => !s.saved.has(id));
 const cost = (r) => amount(missing(r.set));
 const size = (p) => `${(sizes.get(p.id) / 1e6).toFixed(2)} MB`;
@@ -190,7 +191,7 @@ function render() {
   $('nameplate').hidden = walk;
   for (const id of ['about', 'chart', 'nameplate']) $(id).disabled = busy || s.moving;
   foot.hidden = busy;
-  label('finds', `${room.name} / Layer ${room.i}`);
+  label('finds', `${room.title} / Layer ${room.i}`);
   label('turn', walk ? 'Turn around' : 'Walk');
   label('guide', walk ? 'Stay here' : 'Questions');
   label(
@@ -207,16 +208,17 @@ function render() {
     const paths = exits(room, s.dir);
     for (const [i, e] of paths.entries()) {
       const b = i ? $('right') : $('left');
-      const clue = paths[0].to.name === paths[1].to.name ? `Avg ${points(e.to.probe.mean)}` : e.to.clue;
-      b.firstElementChild.innerHTML = `${e.to.name}<small>${e.to.i} / ${clue}</small>`;
+      b.firstElementChild.innerHTML = `${e.to.title}<small>${e.to.i} / ${(100 * e.to.probe.mean).toFixed(1)} pt shift</small>`;
       b.onclick = () => travel([e]);
       b.onmouseenter = () => view.hover(e);
       b.onmouseleave = () => view.hover();
     }
     say(
-      room.name,
+      room.title,
       `Layer ${room.i}   /   ${room.ids.filter((id) => s.saved.has(id)).length} of 28 stones saved`,
-      room.note,
+      room.name === 'Low water'
+        ? `Waterline: ${((100 * amount(s.saved)) / bankBytes).toFixed(1)}% of the bank saved`
+        : room.note,
     );
     action('resume', answer ? 'Back to answer' : 'Ask here', () => {
       s.walk = false;
@@ -264,9 +266,11 @@ function render() {
           ? `${r.title}   /   ${compare}`
           : `${r.title} weights`;
     say(result, q, desc);
-    if (omit)
+    if (omit) {
       action('restore', `Restore ${omit.id}`, () => run(r, q, null, { restored: omit, other: answer }));
-    else if (next)
+      if (frames[0]?.sample.index === 0 && other.frames[0]?.sample.index === 0)
+        action('trace', 'What changed?', () => trace(omit.room), true);
+    } else if (next)
       action('add', cost(next) ? `Add ${next.title}` : `Compare ${next.title}`, () =>
         propose(next, q, answer),
       );
@@ -297,6 +301,7 @@ function render() {
 }
 
 function sheet(title, map = false) {
+  s.changes = null;
   $('sheet').replaceChildren();
   $('atlas').hidden = !map;
   label('heading', title);
@@ -328,33 +333,87 @@ function topics(q) {
   for (const r of [...routes].sort((a, b) => cost(a) - cost(b)))
     row(r.title, cost(r) ? `+${mb(cost(r))}` : 'Ready', () => propose(r, q || examples[r.mask]));
 }
-function tests(r, p) {
-  const probe = p ? p.probe : r.probe;
-  sheet(p ? `Without ${p.id}` : `Why ${r.name}?`);
+function tests(r, p, repeat = false) {
+  const probe = p ? p.probe : repeat ? r.repeat : r.probe;
+  sheet(p ? `Without ${p.id}` : repeat ? 'Other numbers' : `Why ${r.name}?`);
+  let reason = r.reason;
+  if (p) {
+    reason = `The height of ${p.id} records what changed without it: ${points(probe.mean)} on average. The landing measures all 28 stones together.`;
+  } else if (repeat) {
+    const first = r.probe.groups[0], next = probe.groups[0];
+    reason = `We kept the wording and changed the numbers. ${first.title} led the first time. This time the largest shift was for ${next.title.toLowerCase()}: ${points(next.shift)}.`;
+  }
+  line(reason).className = 'legend';
+  if (!p && !repeat && (r.i === 0 || r.i === 46)) {
+    const [a, d] = [r.packs[0], r.packs[27]];
+    const other = rooms[r.i === 0 ? 46 : 0];
+    // The follow-up matched the whole-layer cut on every question at both cliffs.
+    const cuts = [[`${a.id} alone`, a.probe.mean], [`${d.id} alone`, d.probe.mean], ['Both together', probe.mean]];
+    for (const [name, shift] of cuts) {
+      const bar = line(name);
+      bar.className = 'cut';
+      bar.style.setProperty('--shift', `${100 * shift}%`);
+      bar.appendChild(document.createElement('small')).textContent = points(shift);
+    }
+    line(`Lifting attention (${a.id}) and the shared output (${d.id}) together gave the same 24 scores as removing all 28 stones. We changed the numbers and saw the same pattern.`);
+    row('Compare the other cliff', `Layer ${other.i}`, () => tests(other), 'otherCliff');
+  }
+  profile($('sheet'), probe);
   line(
-    p
-      ? `We removed only ${p.id}, the attention block in layer ${r.i}. The landscape measures a different cut: all 28 stones together.`
-      : r.reason,
-  ).className = 'legend';
-  line(
-    `We scored the same 24 questions with and without ${p ? p.id : `layer ${r.i}`} in the full model. Each group shows the average change in the probability of the expected answer, in percentage points. Rises and falls both count.`,
+    `24 scores without ${p ? p.id : `layer ${r.i}`} in full Violetto. Above the line, the expected answer became more likely. Below, less. Each group averages the distance moved in percentage points.`,
   );
   readings($('sheet'), probe);
-  if (p) row('See the whole layer', r.name, () => tests(r), 'whole');
-  else row(`Inspect a${r.i} alone`, 'Attention', () => stone(r.packs[0]), 'pillar');
+  if (!p) {
+    row(repeat ? 'Original numbers' : 'Change the numbers', points((repeat ? r.probe : r.repeat).mean) + ' avg',
+      () => tests(r, null, !repeat), 'repeat');
+    line(`Changing the numbers moved the effect by ${points(r.drift)} per question on average. Larger differences thicken the mist.`);
+    if (r.probe.groups[0].key !== r.repeat.groups[0].key)
+      line(`Why no subject in the name? ${r.probe.groups[0].title} led the first time, ${r.repeat.groups[0].title.toLowerCase()} the second.`);
+    else line('A subject earns a name only when it stands out in both tests. Four questions per group can only give us a clue.');
+  }
+  if (!repeat) {
+    line('Same questions, different cuts');
+    for (const [pack, id, label] of [[r.packs[0], 'pillar', 'Attention'], [r.packs[27], 'output', 'Shared output']])
+      if (p !== pack) row(`${pack.id}   /   ${label}`, points(pack.probe.mean), () => stone(pack), id);
+    if (p) row('Whole layer', points(r.probe.mean), () => tests(r), 'whole');
+  }
   row('All layers', 'Map', () => atlas(r));
-  line('These are clues from four examples per group. A layer can help on one question and hurt on another.');
   line(
     'Reference: native Violetto with a shared prompt prefix. We scored the expected digits and closing delimiter, then checked that the probabilities returned after restoring the weights. Browser answers use your chosen subset and can differ.',
   );
 }
+
+// Compare only the first prediction. Later tokens may have different prefixes.
+function trace(r) {
+  const { omit, other, frames } = s.answer;
+  const before = other.frames[0].sample, after = frames[0].sample;
+  sheet(`Without ${omit.id}`, true);
+  s.mapRoom = r;
+  const changes = (s.changes = new Map());
+  const value = (p, f) => p.cell < 0 ? f.attention[p.layer] : (f.ff[p.cell] / 255) ** 2;
+  for (const p of world.all) {
+    if (p.id[0] === 'd' || !s.route.set.has(p.id)) continue;
+    const a = value(p, before), b = value(p, after);
+    if (a !== b) changes.set(p, (b - a) / Math.max(a, b));
+  }
+  const layers = new Set([...changes.keys()].map((p) => p.layer));
+  line(`Before the first token, readings changed in ${layers.size} of 48 layers. Filled circles rose. Hollow ones fell.`).className = 'legend';
+  line(`Layer ${r.i}   /   ${r.title}   /   Tap another number to compare.`);
+  row('Back to all stones', 'Map', () => atlas(r), 'allStones');
+  for (const p of r.packs.filter((p) => changes.has(p)))
+    row(p.id, `${reading(p, before)} → ${reading(p, after)}`, () => stone(p));
+  if (!layers.has(r.i)) line('No difference in the recorded readings here.');
+  line('Size shows the change relative to the larger reading. We compare attention strength and rounded channel shares separately. The shared output has no live meter.');
+  layerSlider(r, trace);
+}
+
 function atlas(r) {
   s.mapRoom = r;
   s.selected = null;
   sheet('48 layers', true);
   const count = r.ids.filter((id) => s.saved.has(id)).length;
   line(
-    `Layer ${r.i}   /   ${r.name}   /   ${count} of 28 saved` +
+    `Layer ${r.i}   /   ${r.title}   /   ${count} of 28 saved` +
       (s.route
         ? `\n${r.packs.filter((p) => s.route.set.has(p.id) && s.lift !== p).length} selected for ${s.route.title}`
         : ''),
@@ -387,8 +446,15 @@ function atlas(r) {
   row(`Why ${r.name}?`, r.clue, () => tests(r), 'formation');
   row(`Inspect layer ${r.i}`, '28 stones', () => layer(r), 'list');
   line(
-    'Tap a layer to explore. The arrow marks you. More contour lines gather where removing a layer changed the probabilities more. Bright stones belong to your question.',
+    'Tap a layer to explore. The arrow marks you. Higher ground means larger shifts across 24 questions. Stairs bend more between layers with different effects. Bright stones belong to your set.',
   );
+  layerSlider(r, atlas);
+  line(
+    `The map shows the network. All sets also share ${mb(amount(world.common))} of core, vocabulary and value pages.`,
+  );
+  resetRow();
+}
+function layerSlider(r, inspect) {
   const range = document.createElement('input');
   range.type = 'range';
   range.min = 0;
@@ -396,22 +462,18 @@ function atlas(r) {
   range.value = r.i;
   range.setAttribute('aria-label', 'Layer');
   range.onchange = () => {
-    atlas(rooms[range.value]);
+    inspect(rooms[range.value]);
     $('sheet').querySelector('input').focus({ preventScroll: true });
   };
   $('sheet').append(range);
-  line(
-    `The map shows the network. All sets also share ${mb(amount(world.common))} of core, vocabulary and value pages.`,
-  );
-  resetRow();
 }
 function layer(r) {
   sheet(`Layer ${r.i}`);
   s.selected = null;
-  line(`${r.name}   /   ${r.ids.filter((id) => s.saved.has(id)).length} of 28 saved`);
+  line(`${r.title}   /   ${r.ids.filter((id) => s.saved.has(id)).length} of 28 saved`);
   line(r.reason).className = 'legend';
   row(`See the 24 tests`, `${points(r.probe.mean)} avg`, () => tests(r), 'study');
-  if (r !== s.room) row(`Walk to layer ${r.i}`, r.name, () => visit(r));
+  if (r !== s.room) row(`Walk to layer ${r.i}`, r.title, () => visit(r));
   row('All layers', 'Map', () => atlas(r));
   for (const p of r.packs) {
     const active = s.route?.set.has(p.id);
@@ -432,7 +494,11 @@ function stone(p) {
     a = s.answer;
   line(legend(p)).className = 'legend';
   if (p.probe && p.id !== 'a36') line(`“${p.probe.example.question}”`).className = 'quote';
-  if (p.probe) row('See the 24 tests', `Without ${p.id}`, () => tests(p.room, p), 'study');
+  if (p.probe) {
+    profile($('sheet'), p.probe);
+    line(`The seam on ${p.id} follows 24 tests without this stone. Above the line, the expected answer became more likely. Below, less.`);
+    row('See the 24 tests', points(p.probe.mean) + ' avg', () => tests(p.room, p), 'study');
+  }
   if (p.id === 'a36' && !a)
     row('Try half of 26', 'Multiplication', () => propose(find('MUL2'), halving[0]), 'halve');
   line(
@@ -463,8 +529,9 @@ function stone(p) {
   }
   if (p.room !== s.room) row('Walk here', `Layer ${p.layer}`, () => visit(p.room));
   row('All stones here', `Layer ${p.layer}`, () => layer(p.room));
-  row('Locate on map', p.room.name, () => atlas(p.room));
-  line('Weight sets that include this stone');
+  row('Locate on map', p.room.title, () => atlas(p.room));
+  line('Each vertical vein marks one set that uses this stone. The selected set shines brighter.' +
+    (p.cell >= 0 ? ' More sets make a channel stone taller.' : ''));
   for (const r of p.ways)
     row(r.title, cost(r) ? `+${mb(cost(r))}` : 'Ready', () =>
       propose(r, s.proposal?.q || s.answer?.q || examples[r.mask]),
@@ -472,11 +539,11 @@ function stone(p) {
 }
 $('close').onclick = () => dialog.close();
 dialog.onclose = () => {
-  s.selected = null;
+  s.changes = s.selected = null;
   view.request();
 };
 $('chart').onclick = () => atlas(s.room);
-$('atlas').onclick = (e) => atlas(view.landingAt(e.offsetX, e.offsetY) || s.room);
+$('atlas').onclick = (e) => (s.changes ? trace : atlas)(view.landingAt(e.offsetX, e.offsetY) || s.room);
 $('finds').onclick = () => layer(s.room);
 $('nameplate').onclick = () => stone(s.focus);
 $('about').onclick = () => {
@@ -492,14 +559,14 @@ $('about').onclick = () => {
     'Walk to see two paths. The map follows you, then pulls back to show all 48 layers when you ask. Stairs are shortcuts, not links in the network.',
   );
   line(
-    'The terrain records how much removing each layer changed the chance of a correct answer on 24 tests. Tap “Why” while walking to inspect them.',
+    'Land rises where removing a layer moved 24 scores further. Mist gathers where the effect changed with different numbers. Water falls as you save more of the weight bank. Choose “Why” on a walk to inspect the tests.',
   );
   line(
-    'The moving lines come from your own run. They trace activity as each token forms. Lift a stone to test its effect.',
+    'The stone’s vertical veins show which sets share it. The wavering seam records a cut. Ripples come from your own run. Lift a stone and choose “What changed?” to compare.',
   );
   row(`Why ${s.room.name}?`, `Layer ${s.room.i}`, () => tests(s.room));
   row('Start with 1 + 1', 'Sums', () => propose(find('ADD'), '1 + 1'));
-  row('Return to layer 35', rooms[35].name, () => visit(rooms[35]));
+  row('Return to layer 35', rooms[35].title, () => visit(rooms[35]));
   resetRow();
   row('Guided degrees', 'Original experiment', () => location.assign('./classic.html#degrees'));
   row('Classic explorer', 'Notebook', () => location.assign('./classic.html'));
