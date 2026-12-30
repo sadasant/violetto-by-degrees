@@ -4,6 +4,7 @@ import csv
 import json
 import re
 import sys
+from collections import Counter, defaultdict
 from pathlib import Path
 
 here = Path(__file__).parent
@@ -19,6 +20,7 @@ options = ['A', '32001', '32003', '32005']
 methods = ['original', 'fixed', 'digits']
 totals = [0, 0, 0]
 starts = []
+breakdown = defaultdict(Counter)
 for seed in ['31000', '31002']:
     runs = json.loads((here / f'q4-{seed}.json').read_text())
     records = [row for row in routes if row['start'] == seed]
@@ -40,6 +42,15 @@ for seed in ['31000', '31002']:
 
     fixed = max(scores, key=scores.get)
     choices = [['A', fixed, row['wording']] for row in records]
+    for (x, y), row in zip(questions, records):
+        length = 'same' if len(str(x)) == len(str(y)) else 'different'
+        original = int(row['A'])
+        for name, key in [('original', 'A'), ('add set 1', '32001'), ('fixed', fixed),
+                          ('four derivatives', row['four']), ('digits', row['wording'])]:
+            correct = int(row[key])
+            breakdown[name][length] += correct
+            breakdown[name]['recovered'] += correct > original
+            breakdown[name]['lost'] += correct < original
     counts = [sum(int(row[key]) for row, key in zip(records, keys)) for keys in zip(*choices)]
     print(seed, scores, dict(zip(methods, counts)), file=sys.stderr)
     totals = [a + b for a, b in zip(totals, counts)]
@@ -59,5 +70,7 @@ for seed, packs in panel['masks'].items():
     masks[seed] = sorted(indices)
 
 print('Totals:', dict(zip(methods, totals)), file=sys.stderr)
+for name, counts in breakdown.items():
+    print(name, dict(counts), file=sys.stderr)
 data = dict(pairs=questions[::2], starts=starts, masks=masks, totals=totals)
 print('export const selection = ' + json.dumps(data, separators=(',', ':')) + ';')

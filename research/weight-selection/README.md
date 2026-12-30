@@ -30,9 +30,23 @@ In this example the rule uses the original weights on the left and adds four att
 | Highest predicted confidence, two partial runs | 27 | 30 | 57 |
 | Count digits | 33 | 39 | 72 |
 
-Counting digits recovered 32 answers and lost two relative to the original subnetworks. Both orders were correct in 28 of the 48 pair/subnetwork combinations, up from 16. The rule chose the original weights 32 times and added set 1 the other 64 times. It only reads the question. We measured answers, not inference time or power consumption.
+Counting digits got both orders right in 28 of the 48 pair/subnetwork combinations, up from 16. The rule chose the original weights 32 times and added set 1 the other 64 times. It only reads the question. We measured answers, not inference time or power consumption.
 
 The three confidence estimates use the gap between the two highest next-token scores before generating any answer. We made those choices on the source model and tested them on the quantized model. Testing whether a **known** answer survives is a different task: we can check every token of that answer. Four derivative measurements predicted survival correctly in 135 of 147 such tests on the source model and 100 of 126 on the quantized copy. Each initially correct answer was tested with three additions. See the [protocol](protocol.md) for the primary ranking test and the separate selection experiment.
+
+## Which answers survived?
+
+Both the four-derivative confidence estimate and the digit rule corrected 32 of the original errors. They agreed on 27 of those corrections. The difference in their totals came from how many of the original 42 correct answers they lost: 21 versus two. Both losses under the digit rule were comparisons with 20, first against 158 and then against 175, with 20 listed second in each question.
+
+| Choice | Same length, out of 32 | Different lengths, out of 64 | Recovered | Lost |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 1 | 41 | 0 | 0 |
+| Always add set 1 | 23 | 41 | 35 | 13 |
+| Best fixed choice in hindsight | 22 | 48 | 41 | 13 |
+| Highest predicted confidence, four derivatives | 24 | 29 | 32 | 21 |
+| Count digits | 23 | 49 | 32 | 2 |
+
+Eight pairs had equally long numbers. We asked each question in both orders on both subnetworks. The digit rule always added set 1 in those 32 comparisons, so the improvement from 1 to 23 came from the added weights. On the other 64 comparisons, switching between the original weights and set 1 yielded eight more correct answers than always adding set 1.
 
 ## Why we tried changing the order
 
@@ -42,7 +56,7 @@ On a separate set of 96 questions, the original source subnetwork answered 48 co
 
 ## Replay Figure 4
 
-Run `python3 research/weight-selection/replay.py` from the repository root. It uses the Python standard library and the saved answers, without downloading Violetto. To regenerate the figure data, redirect its standard output to `selection.js`.
+Run `python3 research/weight-selection/replay.py` from the repository root. It uses the Python standard library and the saved answers, without downloading Violetto. The totals, split by length, gains and losses go to standard error. To regenerate the figure data, redirect standard output to `selection.js`.
 
 - [Questions and masks](panel.json): A and B are arithmetic masks 31000 and 31002. Sets 1, 2 and 3 are comparison and parity masks 32001, 32003 and 32005. Adding a set means taking the union, counting shared weights once.
 - [Answers for A](q4-31000.json) and [answers for B](q4-31002.json): greedy token sequences from the Q4_K_M checkpoint in llama.cpp on the Ice Lake CPU backend. We require exact agreement through the stop token.
